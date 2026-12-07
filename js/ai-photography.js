@@ -3,21 +3,63 @@
 export const PHOTOGRAPHER_PROFILES = {
   portrait: {
     id: "portrait",
-    label: "Retrato",
-    subtitle: "Prioriza personas, mirada y tonos de piel",
-    description: "Un revelado suave, contraste moderado y una guía de encuadre que deja espacio alrededor del rostro.",
+    label: "AURA · Retrato editorial",
+    subtitle: "Personas, mirada y tonos naturales",
+    description: "Un retrato sereno con contraste contenido, sombras abiertas y atención a la expresión.",
+    signature: "Retrato editorial",
     preset: "portrait",
-    advice: "Mantené los ojos cerca del tercio superior y dejá espacio hacia donde mira la persona."
+    advice: "Dejá aire hacia donde mira la persona y evitá cortar articulaciones en los bordes."
   },
   landscape: {
     id: "landscape",
-    label: "Paisaje",
-    subtitle: "Profundidad, cielo y detalle natural",
-    description: "Un look con detalle y color contenido, pensado para escenas amplias y capas de profundidad.",
+    label: "TERRA · Paisaje natural",
+    subtitle: "Profundidad, horizonte y detalle",
+    description: "Color moderado, detalle definido y separación tonal entre primer plano y fondo.",
+    signature: "Paisaje natural",
     preset: "landscape",
-    advice: "Elegí un primer plano, cuidá la línea del horizonte y evitá que el cielo ocupe todo el encuadre."
+    advice: "Mantené el horizonte nivelado y buscá un primer plano que aporte profundidad."
   }
 };
+
+const FRAMING_RECIPES = {
+  portrait: {
+    balanced: { label: "Encuadre medio", zoom: 1.1, advice: "Ubicá los ojos cerca del tercio superior y conservá aire alrededor del rostro." },
+    close: { label: "Retrato cercano", zoom: 1.24, advice: "Acercá el rostro sin cortar barbilla, frente ni articulaciones." },
+    environmental: { label: "Retrato ambiental", zoom: 1.0, advice: "Incluí parte del entorno para dar contexto y dejá espacio hacia la mirada." }
+  },
+  landscape: {
+    balanced: { label: "Encuadre equilibrado", zoom: 1.05, advice: "Separá visualmente primer plano, plano medio y fondo." },
+    wide: { label: "Encuadre amplio", zoom: 1.0, advice: "Conservá espacio alrededor de la escena y vigilá que el horizonte quede nivelado." },
+    detail: { label: "Detalle de paisaje", zoom: 1.2, advice: "Elegí un elemento dominante y evitá que compita con demasiados detalles." }
+  }
+};
+
+const LOOK_RECIPES = {
+  auto: { label: "Firma del fotógrafo", preset: null },
+  natural: { label: "Natural", preset: "natural" },
+  film: { label: "Película cálida", preset: "warm" },
+  cinema: { label: "Cinemático", preset: "cinema" },
+  mono: { label: "Monocromo", preset: "mono" }
+};
+
+export function getPhotographerRecipe(profileKey = "portrait", framingKey = "balanced", lookKey = "auto") {
+  const profile = PHOTOGRAPHER_PROFILES[profileKey] || PHOTOGRAPHER_PROFILES.portrait;
+  const framing = FRAMING_RECIPES[profile.id][framingKey] || FRAMING_RECIPES[profile.id].balanced;
+  const look = LOOK_RECIPES[lookKey] || LOOK_RECIPES.auto;
+  return {
+    profile,
+    framing,
+    look,
+    preset: look.preset || profile.preset,
+    zoom: framing.zoom,
+    framingLabel: framing.label,
+    lookLabel: look.label,
+    summary: `${profile.signature}: ${framing.label.toLowerCase()} con revelado ${look.label.toLowerCase()}.`,
+    advice: framing.advice || profile.advice,
+    gearNote: `${framing.label} · recorte digital ${framing.zoom.toFixed(2)}×; no cambia la lente física`
+  };
+}
+
 
 const FILTERS = {
   natural: {

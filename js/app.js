@@ -5,7 +5,7 @@ import { PhotoEditor } from "./image-editor.js";
 import { Gallery } from "./gallery.js";
 import { AnalysisHistory } from "./analysis-history.js";
 import { detectObjects, detectObjectsFromSource } from "./object-detection.js";
-import { getFilterRecommendations, PHOTOGRAPHER_PROFILES } from "./ai-photography.js";
+import { getFilterRecommendations, getPhotographerRecipe } from "./ai-photography.js";
 
 const $=(id)=>document.getElementById(id);
 const captureCamera=new CameraController($("capture-only-video"),$("capture-only-canvas"));
@@ -14,6 +14,9 @@ const gallery=new Gallery($("gallery-grid"),$("gallery-empty"),$("gallery-count"
 const history=new AnalysisHistory($("analysis-history"));
 const controlIds=["brightness","contrast","saturation","warmth","tint","shadows","highlights","vignette","sharpness"];
 let currentBlob=null;
+const PHOTOGRAPHER_PREFS_KEY="lumina-photographer-settings-v1";
+const DEFAULT_PHOTOGRAPHER_PREFS={profile:"portrait",framing:"balanced",look:"auto"};
+let photographerPrefs=loadPhotographerPreferences();
 let captureBlob=null,capturePreviewUrl=null,captureAspect="4:3",captureOriginalRatio=4/3,captureSaved=false,guidanceTimer=null;
 let aiComposeEnabled=false,aiComposeTimer=null,aiComposeBusy=false,liveDetections=[],selectedLiveDetection=null,currentLiveDetection=null,composeFocalPoint=null,autoFrameEnabled=false,holdTimer=null,holdPoint=null;
 const captureAspectCSS={original:"4 / 3","4:3":"4 / 3","16:9":"16 / 9","1:1":"1 / 1","3:2":"3 / 2","9:16":"9 / 16"};
@@ -26,6 +29,73 @@ function toast(message){
   element.classList.add("show");
   window.clearTimeout(toast.timer);
   toast.timer=window.setTimeout(()=>element.classList.remove("show"),2600);
+}
+
+function loadPhotographerPreferences(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(PHOTOGRAPHER_PREFS_KEY)||"{}");
+    return {...DEFAULT_PHOTOGRAPHER_PREFS,...saved};
+  }catch{return {...DEFAULT_PHOTOGRAPHER_PREFS};}
+}
+
+
+function populatePhotographerControls(profileKey, framingKey, lookKey){
+  const framing=$("photographer-framing");
+  if(framing){
+    const choices=profileKey==="landscape"
+      ?[{value:"balanced",label:"Equilibrada"},{value:"wide",label:"Paisaje amplio"},{value:"detail",label:"Detalle"}]
+      :[{value:"balanced",label:"Equilibrada"},{value:"close",label:"Retrato cercano"},{value:"environmental",label:"Retrato ambiental"}];
+    framing.replaceChildren(...choices.map(choice=>{const option=document.createElement("option");option.value=choice.value;option.textContent=choice.label;return option;}));
+    framing.value=choices.some(choice=>choice.value===framingKey)?framingKey:"balanced";
+  }
+  if($("photographer-look"))$("photographer-look").value=lookKey||"auto";
+  document.querySelectorAll("[data-profile-option]").forEach(button=>{
+    const active=button.dataset.profileOption===profileKey;
+    button.classList.toggle("active",active);
+    button.setAttribute("aria-pressed",String(active));
+  });
+  renderPhotographerRecipePreview();
+}
+
+function getCurrentPhotographerPreferences(){
+  const activeProfile=document.querySelector("[data-profile-option].active")?.dataset.profileOption||photographerPrefs.profile||"portrait";
+  return {profile:activeProfile,framing:$("photographer-framing")?.value||"balanced",look:$("photographer-look")?.value||"auto"};
+}
+
+function renderPhotographerRecipePreview(){
+  const prefs=getCurrentPhotographerPreferences();
+  const recipe=getPhotographerRecipe(prefs.profile,prefs.framing,prefs.look);
+  $("photographer-recipe-title").textContent=recipe.profile.label;
+  $("photographer-recipe-description").textContent=recipe.summary;
+  $("photographer-gear-note").textContent=recipe.gearNote;
+  $("photographer-advice").textContent=recipe.advice;
+}
+
+function savePhotographerPreferences(showToast=true){
+  photographerPrefs=getCurrentPhotographerPreferences();
+  try{localStorage.setItem(PHOTOGRAPHER_PREFS_KEY,JSON.stringify(photographerPrefs));if(showToast)toast("Preferencia de fotógrafo guardada en este dispositivo.");}
+  catch(error){console.warn("No se pudo guardar la preferencia local",error);if(showToast)toast("No se pudo guardar la preferencia en este navegador.");}
+  return photographerPrefs;
+}
+
+async function sharePhotoBlob(blob, filename="lumina-photo.jpg"){
+  if(!blob){toast("No hay una fotografía para compartir.");return;}
+  const file=new File([blob],filename,{type:blob.type||"image/jpeg",lastModified:Date.now()});
+  try{
+    if(navigator.share && (!navigator.canShare || navigator.canShare({files:[file]}))){
+      await navigator.share({files:[file],title:"Fotografía de LUMINA",text:"Fotografía procesada localmente con LUMINA."});
+      toast("Fotografía enviada al menú de compartir.");
+      return;
+    }
+  }catch(error){
+    if(error?.name==="AbortError")return;
+    console.warn("Compartir nativo no disponible",error);
+  }
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");link.href=url;link.download=filename;link.hidden=true;
+  document.body.append(link);link.click();link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+  toast("Este navegador no permite compartir archivos directamente. Se descargó la fotografía.");
 }
 
 function stopCaptureOnlyCamera(){
@@ -117,6 +187,7 @@ function showImage(blob){
   document.body.classList.remove("sheet-open");
   $("capture-ratio-description").textContent=`Fotografía importada · ${blob.type.replace("image/","").toUpperCase()}`;
   editor.load(blob);
+  $("share-edited-photo").disabled=false;
   updateCaptureRatioUI();
   switchTab("capture");
 }
@@ -445,6 +516,7 @@ $("capture-only-download").addEventListener("click",()=>{
   document.body.append(link);link.click();link.remove();
   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
+$("capture-only-share").addEventListener("click",()=>sharePhotoBlob(captureBlob||currentBlob,"lumina-capture.jpg"));
 
 document.querySelectorAll(".ratio-option").forEach(button=>button.addEventListener("click",()=>{
   if(captureBlob)return;
@@ -595,33 +667,56 @@ async function cropCurrentPhotoAround(blob, focalPoint, zoom=1.12){
   }finally{bitmap.close?.();}
 }
 
-async function applyPhotographerProfile(profileKey){
+async function applyPhotographerProfile(){
   if(!currentBlob){toast("Primero capturá o importá una fotografía.");return;}
-  const profile=PHOTOGRAPHER_PROFILES[profileKey];
-  if(!profile)return;
+  const prefs=savePhotographerPreferences(false);
+  const recipe=getPhotographerRecipe(prefs.profile,prefs.framing,prefs.look);
   try{
     let source=currentBlob;
-    if(profileKey==="portrait"){
+    let focalPoint=null;
+    if(prefs.profile==="portrait"){
       try{
         const detection=await detectObjects(currentBlob);
         const person=detection.items.filter(item=>item.class==="person").sort((a,b)=>b.score-a.score)[0];
         if(person){
           const [x,y,w,h]=person.bbox;
-          source=await cropCurrentPhotoAround(currentBlob,{x:(x+w/2)/detection.width,y:(y+h/2)/detection.height},1.12);
+          focalPoint={x:(x+w/2)/detection.width,y:(y+h/2)/detection.height};
+        }else{
+          toast("No se detectó una persona con claridad. Se aplicará el estilo sin recorte inteligente.");
         }
-      }catch(error){console.warn("El recorte inteligente de retrato no está disponible; se aplicará el look local.",error);}
+      }catch(error){console.warn("El detector de personas no está disponible; se conserva el encuadre original.",error);}
+    }else if(currentLiveDetection?.normalized){
+      const [x,y,w,h]=currentLiveDetection.normalized;
+      focalPoint={x:x+w/2,y:y+h/2};
+    }
+    if(recipe.zoom>1||focalPoint){
+      source=await cropCurrentPhotoAround(currentBlob,focalPoint||{x:.5,y:.5},recipe.zoom);
     }
     await editor.load(source);
-    editor.applyPreset(profile.preset);
+    editor.applyPreset(recipe.preset);
     syncControls();
-    $("editor-status").textContent=`FOTÓGRAFO IA · ${profile.label.toUpperCase()}`;
+    $("editor-status").textContent=`FOTÓGRAFO LUMINA · ${recipe.profile.signature.toUpperCase()}`;
     switchTab("editor");
     setEditorTab("looks");
-    toast(`${profile.label}: ${profile.advice}`);
+    toast(`${recipe.profile.label}: ${recipe.advice}`);
   }catch(error){console.error(error);toast(error.message||"No se pudo aplicar el perfil fotográfico.");}
 }
 
-document.querySelectorAll("[data-photographer]").forEach(button=>button.addEventListener("click",()=>applyPhotographerProfile(button.dataset.photographer)));
+function updatePhotographerSettingsFromUI(){
+  renderPhotographerRecipePreview();
+}
+
+document.querySelectorAll("[data-profile-option]").forEach(button=>button.addEventListener("click",()=>{
+  const current=getCurrentPhotographerPreferences();
+  const nextProfile=button.dataset.profileOption;
+  const defaultFraming=nextProfile==="landscape"?"balanced":"balanced";
+  populatePhotographerControls(nextProfile,defaultFraming,current.look);
+}));
+$("photographer-framing").addEventListener("change",updatePhotographerSettingsFromUI);
+$("photographer-look").addEventListener("change",updatePhotographerSettingsFromUI);
+$("save-photographer-settings").addEventListener("click",()=>savePhotographerPreferences(true));
+$("apply-photographer").addEventListener("click",applyPhotographerProfile);
+
 
 $("analyze-button").addEventListener("click",async()=>{
   if(!currentBlob){toast("Primero tomá o importá una fotografía.");return;}
@@ -739,6 +834,7 @@ $("save-photo").addEventListener("click",async()=>{
     switchTab("gallery");
   }catch(error){console.error(error);toast(error.message||"No se pudo guardar la foto");}
 });
+$("share-edited-photo").addEventListener("click",async()=>{try{const blob=await editor.exportBlob();await sharePhotoBlob(blob,"lumina-edited.jpg");}catch(error){console.error(error);toast(error.message||"No se pudo exportar la edición.");}});
 $("reset-edit").addEventListener("click",()=>{editor.reset();syncControls();toast("Ajustes restablecidos");});
 
 controlIds.forEach(id=>{
@@ -773,6 +869,8 @@ $("clear-history").addEventListener("click",()=>{
   if(confirm("¿Borrar el historial de análisis guardado en este navegador?")){history.clear();toast("Historial eliminado");}
 });
 
+populatePhotographerControls(photographerPrefs.profile,photographerPrefs.framing,photographerPrefs.look);
+$("share-edited-photo").disabled=true;
 updateCaptureRatioUI();
 window.addEventListener("resize",updateCaptureRatioUI);
 history.render();

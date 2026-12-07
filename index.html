@@ -8,7 +8,7 @@
 <meta content="LUMINA, cámara y estudio fotográfico privado con análisis y revelado local." name="description"/>
 <link href="./manifest.json" rel="manifest"/>
 <link href="./css/styles.css" rel="stylesheet"/>
-<title>LUMINA · Camera Studio v1.5</title>
+<title>LUMINA · Camera Studio v1.6</title>
 </head>
 <body>
 <div class="app-shell">
@@ -101,6 +101,7 @@
 <button class="button secondary" id="capture-only-edit" type="button">Editar</button>
 <button class="button primary analyze-action" disabled="" id="analyze-button" type="button">Analizar ✧</button>
 <button class="button secondary" id="capture-only-save" type="button">Guardar</button>
+<button aria-label="Compartir fotografía" class="button secondary" id="capture-only-share" type="button">Compartir</button>
 <button aria-label="Descargar fotografía" class="button secondary" id="capture-only-download" type="button">↓</button>
 </div>
 <div class="camera-mode-rail"><span class="mode-current">FOTO</span><span>Captura local</span><span class="mode-ai-hint">IA opcional ✧</span></div>
@@ -123,7 +124,7 @@
 <button class="button secondary" id="editor-import" type="button">Importar fotografía</button>
 </div>
 <canvas aria-label="Vista previa de la fotografía editada" hidden="" id="editor-image"></canvas>
-<div class="editor-actions"><button class="button secondary" id="reset-edit" type="button">Restablecer</button><button class="button primary" disabled="" id="save-photo" type="button">Guardar en galería</button></div>
+<div class="editor-actions"><button class="button secondary" id="reset-edit" type="button">Restablecer</button><button class="button secondary" id="share-edited-photo" type="button" disabled>Compartir</button><button class="button primary" disabled="" id="save-photo" type="button">Guardar en galería</button></div>
 </section>
 <section class="editor-panel card">
 <div class="editor-panel-heading"><div><p class="eyebrow">CONTROLES DE REVELADO</p><h3>Ajustá tu imagen</h3></div><span class="editor-control-count">9 ajustes</span></div>
@@ -286,18 +287,22 @@
 <p class="pane-intro">LUMINA combina la escena reconocida y las métricas de luz para sugerir un punto de partida. Podés ajustar el resultado después.</p>
 <div class="filter-recommendations" id="filter-recommendations"><span class="muted">Analizá una fotografía para recibir recomendaciones.</span></div>
 <div class="photographer-section">
-<div class="section-kicker">PERFILES FOTOGRÁFICOS LOCALES</div>
-<h3 class="style-section-heading">Elegí un fotógrafo IA</h3>
-<p class="pane-intro">Cada perfil aplica un encuadre orientativo y un revelado propio. El procesamiento permanece en el dispositivo.</p>
-<div class="photographer-grid">
-<button class="photographer-card" data-photographer="portrait" type="button">
-<span class="photographer-avatar portrait-avatar">◉</span><span class="photographer-card-copy"><strong>Retrato</strong><small>Personas · mirada · tonos suaves</small><em>Aplicar estilo</em></span>
-</button>
-<button class="photographer-card" data-photographer="landscape" type="button">
-<span class="photographer-avatar landscape-avatar">⌁</span><span class="photographer-card-copy"><strong>Paisaje</strong><small>Profundidad · cielo · detalle</small><em>Aplicar estilo</em></span>
-</button>
+<div class="section-kicker">LUMINA PHOTOGRAPHER STUDIO</div>
+<h3 class="style-section-heading">Tu fotógrafo personal</h3>
+<p class="pane-intro">Elegí una especialidad, una forma de encuadrar y un revelado. La preferencia se guarda solamente en este dispositivo.</p>
+<div class="photographer-workbench">
+<div class="photographer-profile-switch" role="group" aria-label="Especialidad fotográfica">
+<button class="photographer-profile-option active" data-profile-option="portrait" type="button" aria-pressed="true"><span class="profile-glyph portrait-avatar">◉</span><span><strong>AURA</strong><small>Retrato</small></span></button>
+<button class="photographer-profile-option" data-profile-option="landscape" type="button" aria-pressed="false"><span class="profile-glyph landscape-avatar">⌁</span><span><strong>TERRA</strong><small>Paisaje</small></span></button>
 </div>
-<p class="tiny-note">Estos perfiles son flujos fotográficos locales con detección y ajustes predefinidos; no son modelos generativos ni copias de los fotógrafos de DOKA.</p>
+<div class="photographer-settings-grid">
+<div class="photographer-setting"><label for="photographer-framing">Composición</label><select id="photographer-framing"><option value="balanced">Equilibrada</option><option value="close">Retrato cercano</option><option value="environmental">Retrato ambiental</option></select></div>
+<div class="photographer-setting"><label for="photographer-look">Revelado</label><select id="photographer-look"><option value="auto">Recomendado por LUMINA</option><option value="natural">Natural</option><option value="film">Película cálida</option><option value="cinema">Cinemático</option><option value="mono">Monocromo</option></select></div>
+</div>
+<div class="photographer-recipe-preview" id="photographer-recipe-preview" aria-live="polite"><div><span class="recipe-eyebrow">FIRMA FOTOGRÁFICA</span><strong id="photographer-recipe-title">AURA · Retrato editorial</strong></div><p id="photographer-recipe-description">Tonos suaves, contraste moderado y atención a la persona.</p><div class="recipe-meta"><span id="photographer-gear-note">Encuadre medio · recorte digital moderado</span><span id="photographer-advice">Dejá aire hacia la mirada.</span></div></div>
+<div class="photographer-actions"><button class="button secondary" id="save-photographer-settings" type="button">Guardar preferencia</button><button class="button primary" id="apply-photographer" type="button">Aplicar a esta foto</button></div>
+<p class="tiny-note">El ajuste de encuadre simula un campo de visión mediante recorte digital: no cambia la lente física ni la perspectiva. Los perfiles usan detección y revelado local, no modelos generativos ni tecnología propietaria de DOKA.</p>
+</div>
 </div>
 </section>
 </div>
@@ -308,7 +313,7 @@
 </details></div>
 </div>
 </section></main>
-<footer><span>LUMINA v1.5</span><span>LOCAL FIRST · TUS FOTOS PERMANECEN EN TU DISPOSITIVO</span></footer>
+<footer><span>LUMINA v1.6</span><span>LOCAL FIRST · TUS FOTOS PERMANECEN EN TU DISPOSITIVO</span></footer>
 </div>
 <div aria-live="polite" class="toast" id="toast" role="status"></div>
 <script src="./js/app.js" type="module"></script>

@@ -498,3 +498,38 @@ footer{color:#77818a;border-color:#ffffff12}
   .filter-recommendation small{grid-column:1;grid-row:2}
   .filter-recommendation>b{grid-column:1;grid-row:3;align-self:start}
 }
+
+
+/* v1.6 · Personal AI photographer workbench and native sharing */
+.photographer-workbench{display:grid;gap:13px;padding:14px;border:1px solid #ffffff20;border-radius:16px;background:linear-gradient(150deg,#20262c,#171b20)}
+.photographer-profile-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.photographer-profile-option{display:flex;align-items:center;gap:10px;min-width:0;padding:10px;border:1px solid #ffffff22;border-radius:12px;background:#171c21;color:#eef1f3;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.photographer-profile-option.active{border-color:#d9b98f;background:#2a2a29;box-shadow:inset 0 0 0 1px #d9b98f33}
+.profile-glyph{display:grid;place-items:center;width:42px;height:46px;flex:none;border-radius:9px;font-size:22px;color:#e7cda9}
+.photographer-profile-option>span:last-child{display:grid;gap:3px;min-width:0}
+.photographer-profile-option strong{font-size:10px;letter-spacing:.12em}
+.photographer-profile-option small{font-size:9px;color:#aab3bc}
+.photographer-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.photographer-setting{display:grid;gap:6px;min-width:0}
+.photographer-setting label{font-size:9px;color:#aeb7bf}
+.photographer-setting select{width:100%;min-height:39px;padding:0 10px;border:1px solid #ffffff24;border-radius:9px;background:#11161a;color:#f1f3f4;font:inherit;font-size:10px}
+.photographer-recipe-preview{display:grid;gap:8px;padding:12px;border:1px solid #ffffff18;border-radius:12px;background:#151a1f}
+.photographer-recipe-preview>div:first-child{display:grid;gap:4px}
+.recipe-eyebrow{font-size:7px;letter-spacing:.14em;color:#d9b98f}
+.photographer-recipe-preview strong{font-size:12px;color:#f3f4f5}
+.photographer-recipe-preview p{font-size:9px;line-height:1.5;color:#b7c0c8;margin:0}
+.recipe-meta{display:grid;gap:4px;padding-top:7px;border-top:1px solid #ffffff15}
+.recipe-meta span{font-size:8px;line-height:1.45;color:#d7c6ae}
+.recipe-meta span+span{color:#aeb7bf}
+.photographer-actions{display:grid;grid-template-columns:1fr 1.2fr;gap:8px}
+.photographer-actions .button{min-width:0;padding-inline:9px;font-size:9px}
+.photographer-workbench .tiny-note{margin:0;font-size:8px;line-height:1.5;color:#939ea8}
+.editor-actions #share-edited-photo{flex:0 0 auto}
+@media(max-width:430px){
+  .photographer-workbench{padding:10px;gap:10px}
+  .photographer-profile-option{padding:8px;gap:7px}
+  .profile-glyph{width:35px;height:40px}
+  .photographer-actions{grid-template-columns:1fr}
+  .editor-actions{flex-wrap:wrap}
+  .editor-actions #save-photo{flex:1}
+}
