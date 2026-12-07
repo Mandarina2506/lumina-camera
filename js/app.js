@@ -1,5 +1,5 @@
-import { CameraController, getCenteredCrop } from "./camera.js";
-import { analyzePortrait, renderPortraitBokeh, getLargestFaceFocus, releasePortraitAnalysis } from "./portrait-studio.js";
+import { CameraController, getCenteredCrop, PHOTO_QUALITY_PRESETS } from "./camera.js";
+import { analyzePortrait, renderPortraitBokeh, getLargestFaceFocus, releasePortraitAnalysis, detectFacesFromSource } from "./portrait-studio.js";
 import { analyzeImage } from "./photo-analysis.js";
 import { classifyScene } from "./scene-classifier.js";
 import { PhotoEditor } from "./image-editor.js";
@@ -7,6 +7,7 @@ import { Gallery } from "./gallery.js";
 import { AnalysisHistory } from "./analysis-history.js";
 import { detectObjects, detectObjectsFromSource } from "./object-detection.js";
 import { getFilterRecommendations, getPhotographerRecipe } from "./ai-photography.js";
+import { mergeComputationalFrames } from "./computational-photo.js";
 
 const $=(id)=>document.getElementById(id);
 const captureCamera=new CameraController($("capture-only-video"),$("capture-only-canvas"));
@@ -18,11 +19,14 @@ let currentBlob=null;
 const PHOTOGRAPHER_PREFS_KEY="lumina-photographer-settings-v1";
 const DEFAULT_PHOTOGRAPHER_PREFS={profile:"portrait",framing:"balanced",look:"auto"};
 const CAPTURE_QUALITY_KEY="lumina-capture-quality-v1";
+const CAPTURE_MODE_KEY="lumina-capture-mode-v1";
 let photographerPrefs=loadPhotographerPreferences();
 let captureQuality=loadCaptureQuality();
+let captureMode=loadCaptureMode();
 let portraitAnalysis=null,portraitAnalysisBlob=null;
 let captureBlob=null,capturePreviewUrl=null,captureAspect="4:3",captureOriginalRatio=4/3,captureSaved=false,guidanceTimer=null;
 let aiComposeEnabled=false,aiComposeTimer=null,aiComposeBusy=false,liveDetections=[],selectedLiveDetection=null,currentLiveDetection=null,composeFocalPoint=null,autoFrameEnabled=false,holdTimer=null,holdPoint=null;
+let faceTrackingEnabled=false,faceTrackingTimer=null,faceTrackingBusy=false,liveFaces=[],selectedFaceCenter=null,currentTrackedFace=null,zoomControlMode="digital";
 const captureAspectCSS={original:"4 / 3","4:3":"4 / 3","16:9":"16 / 9","1:1":"1 / 1","3:2":"3 / 2","9:16":"9 / 16"};
 const guidanceCanvas=document.createElement("canvas");
 guidanceCanvas.width=48;guidanceCanvas.height=36;
@@ -47,6 +51,13 @@ function loadCaptureQuality(){
     const saved=localStorage.getItem(CAPTURE_QUALITY_KEY);
     return ["economy","standard","high","maximum"].includes(saved)?saved:"high";
   }catch{return "high";}
+}
+
+function loadCaptureMode(){
+  try{
+    const saved=localStorage.getItem(CAPTURE_MODE_KEY);
+    return ["photo","hdr","night"].includes(saved)?saved:"photo";
+  }catch{return "photo";}
 }
 
 function updateCaptureQualityNote(info=null){
@@ -136,6 +147,7 @@ async function sharePhotoBlob(blob, filename="lumina-photo.jpg"){
 
 function stopCaptureOnlyCamera(){
   stopAiComposition();
+  stopFaceTracking();
   if(guidanceTimer){window.clearInterval(guidanceTimer);guidanceTimer=null;}
   $("device-controls").open=false;
   $("camera-settings-toggle").setAttribute("aria-expanded","false");
@@ -273,13 +285,66 @@ function configureRangeControl(name,capability,settings,fallbackStep){
   wrap.hidden=false;
 }
 
+function configureCaptureZoomControl(caps,settings){
+  const input=$("capture-zoom"),wrap=$("capture-zoom-wrap"),label=wrap.querySelector("label"),note=$("capture-zoom-note");
+  if(caps.zoom&&Number.isFinite(caps.zoom.min)&&Number.isFinite(caps.zoom.max)){
+    zoomControlMode="hardware";
+    configureRangeControl("capture-zoom",caps.zoom,settings,0.1);
+    input.dataset.mode="hardware";
+    label.textContent="Zoom del dispositivo";
+    note.textContent="Usa el control de zoom que expone la cámara. No todas las lentes están disponibles para el navegador.";
+  }else{
+    zoomControlMode="digital";
+    wrap.hidden=false;
+    input.min="1";input.max="3";input.step="0.1";
+    input.value=String(Math.max(1,Math.min(3,captureCamera.softwareZoom||1)));
+    input.dataset.mode="digital";
+    input.disabled=false;
+    label.textContent="Zoom digital";
+    note.textContent="Recorta la imagen hasta 3×. Cuanto más acerques, menos detalle conservarás.";
+    $("capture-zoom-output").textContent=`${Number(input.value).toFixed(1)}×`;
+  }
+}
+
+function updateCaptureModeUI(){
+  document.querySelectorAll("[data-capture-mode]").forEach(button=>{
+    const active=button.dataset.captureMode===captureMode;
+    button.classList.toggle("active",active);
+    button.setAttribute("aria-pressed",String(active));
+  });
+  const modeLabel=captureMode==="hdr"?"HDR":captureMode==="night"?"NOCHE":"FOTO";
+  const current=document.querySelector(".camera-mode-rail .mode-current");
+  if(current)current.textContent=modeLabel;
+  const hint=document.querySelector(".camera-mode-rail .mode-ai-hint");
+  if(hint)hint.textContent=captureMode==="hdr"?"Exposición múltiple":captureMode==="night"?"Ráfaga · mantené quieto":"IA opcional ✧";
+}
+
+function configureCaptureModes(){
+  const range=captureCamera.getExposureCompensationRange();
+  const exposureStep=range&&Number.isFinite(range.step)&&range.step>0?range.step:0.1;
+  const availableExposureSteps=range?Math.floor((range.max-range.min)/exposureStep)+1:0;
+  const hdrAvailable=Boolean(range&&range.max-range.min>=0.8&&availableExposureSteps>=3);
+  const hdrButton=$("hdr-mode-toggle");
+  hdrButton.disabled=!hdrAvailable;
+  hdrButton.title=hdrAvailable
+    ?"Combina tres exposiciones distintas; depende del control de exposición de la cámara."
+    :"HDR no disponible: el navegador no expone un rango suficiente de compensación de exposición.";
+  if(!hdrAvailable&&captureMode==="hdr"){
+    captureMode="photo";
+    try{localStorage.setItem(CAPTURE_MODE_KEY,captureMode);}catch{}
+  }
+  $("capture-mode-note").textContent=hdrAvailable
+    ?"HDR combina tres exposiciones y requiere control de exposición compatible. Noche combina cuatro tomas; mantené el teléfono quieto."
+    :"HDR requiere compensación de exposición que este navegador no está exponiendo. Noche combina cuatro tomas para reducir ruido; mantené el teléfono quieto.";
+  updateCaptureModeUI();
+}
+
 function configureCaptureDeviceControls(){
   const caps=captureCamera.getCapabilities(),settings=captureCamera.getSettings();
   updateCaptureQualityNote(captureCamera.getCaptureInfo());
-  $("capture-zoom-wrap").hidden=true;
+  configureCaptureZoomControl(caps,settings);
   $("capture-exposure-wrap").hidden=true;
   $("capture-focus-wrap").hidden=true;
-  configureRangeControl("capture-zoom",caps.zoom,settings,0.1);
   configureRangeControl("capture-exposure",caps.exposureCompensation,settings,0.1);
   if(Array.isArray(caps.focusMode)&&caps.focusMode.length){
     const select=$("capture-focus");select.replaceChildren();
@@ -291,10 +356,11 @@ function configureCaptureDeviceControls(){
     if(settings.focusMode&&caps.focusMode.includes(settings.focusMode))select.value=settings.focusMode;
     $("capture-focus-wrap").hidden=false;
   }
-  const anyAvailable=!["capture-zoom-wrap","capture-exposure-wrap","capture-focus-wrap"].every(id=>$(id).hidden);
-  $("device-controls-note").textContent=anyAvailable
-    ?"Estos ajustes dependen del teléfono y del navegador. Un cambio puede no estar disponible durante el uso de otras aplicaciones."
-    :"Este navegador no expone controles manuales adicionales para la cámara. La captura y las relaciones de aspecto siguen funcionando normalmente.";
+  const anyManual=! ["capture-exposure-wrap","capture-focus-wrap"].every(id=>$(id).hidden);
+  $("device-controls-note").textContent=anyManual
+    ?"El zoom digital está disponible como alternativa; exposición y enfoque nativos dependen del teléfono y navegador."
+    :"El zoom digital está disponible hasta 3×. Los controles manuales de exposición y enfoque nativos no están expuestos por este navegador.";
+  configureCaptureModes();
 }
 
 function startLiveGuidance(){
@@ -338,6 +404,12 @@ function mapDetectionToView(item){
     const visibleHeight=sourceAspect/viewAspect;
     const cropTop=(1-visibleHeight)/2;
     top=(y-cropTop)/visibleHeight;height=h/visibleHeight;
+  }
+  const zoomState=captureCamera.getZoomState();
+  if(zoomState.mode==="digital"&&zoomState.value>1){
+    left=.5+(left-.5)*zoomState.value;
+    top=.5+(top-.5)*zoomState.value;
+    width*=zoomState.value;height*=zoomState.value;
   }
   return {left:Math.max(0,Math.min(1,left)),top:Math.max(0,Math.min(1,top)),width:Math.max(0,Math.min(1,width)),height:Math.max(0,Math.min(1,height))};
 }
@@ -432,6 +504,7 @@ function stopAiComposition(){
 
 async function startAiComposition(){
   if(!captureCamera.stream){toast("Primero activá la cámara.");return;}
+  if(faceTrackingEnabled)stopFaceTracking();
   if(aiComposeEnabled){stopAiComposition();toast("Guía de composición desactivada");return;}
   aiComposeEnabled=true;
   $("ai-compose-toggle").setAttribute("aria-pressed","true");
@@ -443,6 +516,106 @@ async function startAiComposition(){
   $("ai-compose-tip").textContent="El modelo se descarga la primera vez y después analiza el vídeo en el teléfono.";
   $("ai-live-state").textContent="Cargando modelo local…";
   runLiveComposition();
+}
+
+function stopFaceTracking(){
+  faceTrackingEnabled=false;
+  faceTrackingBusy=false;
+  if(faceTrackingTimer){window.clearTimeout(faceTrackingTimer);faceTrackingTimer=null;}
+  $("face-track-toggle").setAttribute("aria-pressed","false");
+  $("face-track-toggle").classList.remove("active");
+  $("face-tracking-overlay").hidden=true;
+  liveFaces=[];selectedFaceCenter=null;currentTrackedFace=null;
+  if(!aiComposeEnabled)composeFocalPoint=null;
+}
+
+function paintTrackedFace(face){
+  const box=$("face-tracking-box"),target=$("face-tracking-target");
+  if(!face){box.hidden=true;target.hidden=true;return;}
+  const mapped=mapDetectionToView({normalized:face.normalized});
+  box.hidden=false;target.hidden=false;
+  box.style.left=`${mapped.left*100}%`;box.style.top=`${mapped.top*100}%`;
+  box.style.width=`${mapped.width*100}%`;box.style.height=`${mapped.height*100}%`;
+  target.style.left=`${(mapped.left+mapped.width/2)*100}%`;
+  target.style.top=`${(mapped.top+mapped.height/2)*100}%`;
+  composeFocalPoint=face.center;
+  $("face-tracking-label").textContent=selectedFaceCenter?"Rostro seleccionado":"Rostro seguido";
+  $("face-tracking-tip").textContent=`${Math.round((face.score||0)*100)}% de confianza · tocá otro rostro para cambiar el seguimiento.`;
+}
+
+async function runFaceTracking(){
+  if(!faceTrackingEnabled||faceTrackingBusy||!captureCamera.stream)return;
+  const video=$("capture-only-video");
+  if(video.readyState<2||!video.videoWidth)return;
+  faceTrackingBusy=true;
+  try{
+    const result=await detectFacesFromSource(video,status=>$("face-tracking-label").textContent=status);
+    if(!faceTrackingEnabled)return;
+    liveFaces=result.faces;
+    let chosen=null;
+    if(selectedFaceCenter&&liveFaces.length){
+      chosen=liveFaces.slice().sort((a,b)=>
+        Math.hypot(a.center.x-selectedFaceCenter.x,a.center.y-selectedFaceCenter.y)-
+        Math.hypot(b.center.x-selectedFaceCenter.x,b.center.y-selectedFaceCenter.y)
+      )[0];
+      const distance=Math.hypot(chosen.center.x-selectedFaceCenter.x,chosen.center.y-selectedFaceCenter.y);
+      if(distance>.22){chosen=null;selectedFaceCenter=null;}
+    }
+    if(!chosen)chosen=liveFaces.slice().sort((a,b)=>(b.area*(b.score||.5))-(a.area*(a.score||.5)))[0]||null;
+    currentTrackedFace=chosen;
+    if(chosen){
+      if(selectedFaceCenter)selectedFaceCenter={...chosen.center};
+      paintTrackedFace(chosen);
+      $("camera-live-info").querySelector("p").textContent=`Seguimiento facial activo · ${liveFaces.length} rostro${liveFaces.length===1?"":"s"} detectado${liveFaces.length===1?"":"s"}.`;
+    }else{
+      paintTrackedFace(null);
+      composeFocalPoint=null;
+      $("face-tracking-label").textContent="Buscando rostro…";
+      $("face-tracking-tip").textContent="Acercate un poco y procurá tener buena luz.";
+    }
+  }catch(error){
+    console.warn("Seguimiento facial no disponible:",error);
+    $("face-tracking-label").textContent="Detector no disponible";
+    $("face-tracking-tip").textContent=error.message||"Comprobá la conexión inicial y volvé a intentarlo.";
+    stopFaceTracking();
+    toast("No se pudo iniciar el seguimiento facial.");
+  }finally{
+    faceTrackingBusy=false;
+    if(faceTrackingEnabled)faceTrackingTimer=window.setTimeout(runFaceTracking,720);
+  }
+}
+
+async function startFaceTracking(){
+  if(!captureCamera.stream){toast("Primero activá la cámara.");return;}
+  if(faceTrackingEnabled){stopFaceTracking();toast("Seguimiento facial desactivado.");return;}
+  if(aiComposeEnabled)stopAiComposition();
+  faceTrackingEnabled=true;
+  selectedFaceCenter=null;
+  $("face-track-toggle").setAttribute("aria-pressed","true");
+  $("face-track-toggle").classList.add("active");
+  $("face-tracking-overlay").hidden=false;
+  $("face-tracking-label").textContent="Preparando detector facial…";
+  $("face-tracking-tip").textContent="El modelo se descarga una vez y se ejecuta en este dispositivo.";
+  runFaceTracking();
+}
+
+function selectTrackedFaceAt(clientX,clientY){
+  if(!liveFaces.length){toast("Todavía no hay rostros detectados.");return;}
+  const rect=$("capture-only-viewfinder").getBoundingClientRect();
+  const x=(clientX-rect.left)/rect.width,y=(clientY-rect.top)/rect.height;
+  const candidates=liveFaces.map(face=>{
+    const mapped=mapDetectionToView({normalized:face.normalized});
+    const contains=x>=mapped.left&&x<=mapped.left+mapped.width&&y>=mapped.top&&y<=mapped.top+mapped.height;
+    const distance=Math.hypot(x-(mapped.left+mapped.width/2),y-(mapped.top+mapped.height/2));
+    return {face,contains,distance};
+  }).sort((a,b)=>a.contains===b.contains?a.distance-b.distance:a.contains?-1:1);
+  if(!candidates[0]||(!candidates[0].contains&&candidates[0].distance>.18)){
+    toast("Tocá dentro del recuadro de un rostro.");return;
+  }
+  selectedFaceCenter={...candidates[0].face.center};
+  currentTrackedFace=candidates[0].face;
+  paintTrackedFace(currentTrackedFace);
+  toast("Seguimiento fijado en el rostro seleccionado.");
 }
 
 function selectLiveSubjectAt(x,y){
@@ -467,7 +640,9 @@ function selectLiveSubjectAt(x,y){
 function setupSubjectLongPress(){
   const viewfinder=$("capture-only-viewfinder");
   viewfinder.addEventListener("pointerdown",event=>{
-    if(!aiComposeEnabled||event.target.closest("button"))return;
+    if(event.target.closest("button"))return;
+    if(faceTrackingEnabled){selectTrackedFaceAt(event.clientX,event.clientY);return;}
+    if(!aiComposeEnabled)return;
     const rect=viewfinder.getBoundingClientRect();
     holdPoint={x:event.clientX-rect.left,y:event.clientY-rect.top};
     holdTimer=window.setTimeout(()=>{
@@ -519,6 +694,16 @@ async function activateCaptureOnlyCamera(){
 
 $("capture-only-start").addEventListener("click",activateCaptureOnlyCamera);
 $("ai-compose-toggle").addEventListener("click",startAiComposition);
+$("face-track-toggle").addEventListener("click",startFaceTracking);
+
+document.querySelectorAll("[data-capture-mode]").forEach(button=>button.addEventListener("click",()=>{
+  const next=button.dataset.captureMode;
+  if(next==="hdr"&&button.disabled){toast("HDR requiere control de exposición compatible con este dispositivo.");return;}
+  captureMode=next;
+  try{localStorage.setItem(CAPTURE_MODE_KEY,captureMode);}catch{}
+  updateCaptureModeUI();
+  toast(captureMode==="hdr"?"HDR de tres exposiciones seleccionado.":captureMode==="night"?"Modo noche: mantené el teléfono quieto durante la ráfaga.":"Modo foto seleccionado.");
+}));
 $("auto-frame-toggle").addEventListener("click",()=>{
   if(!aiComposeEnabled){toast("Activá primero la guía IA para localizar un sujeto.");return;}
   autoFrameEnabled=!autoFrameEnabled;
@@ -530,22 +715,70 @@ $("auto-frame-toggle").addEventListener("click",()=>{
 setupSubjectLongPress();
 
 $("capture-only-shutter").addEventListener("click",async()=>{
+  const shutter=$("capture-only-shutter");
+  shutter.disabled=true;
   try{
     if(captureCamera.video.videoWidth&&captureCamera.video.videoHeight){
       captureOriginalRatio=captureCamera.video.videoWidth/captureCamera.video.videoHeight;
     }
-    const framingPoint=autoFrameEnabled?composeFocalPoint:null;
-    const blob=await captureCamera.capture(captureAspect,framingPoint,framingPoint?1.12:1,captureQuality);
+    const framingPoint=faceTrackingEnabled&&currentTrackedFace
+      ?currentTrackedFace.center
+      :(autoFrameEnabled?composeFocalPoint:null);
+    const zoomState=captureCamera.getZoomState();
+    const userZoom=zoomState.mode==="digital"?zoomState.value:1;
+    const finalZoom=Math.min(3,userZoom*(framingPoint?1.12:1));
+    // Durante las ráfagas se pausa la inferencia en vivo para reservar recursos a la captura.
+    if(captureMode!=="photo"){
+      stopAiComposition();
+      stopFaceTracking();
+    }
+    let blob=null;
+    let computationalInfo=null;
+    if(captureMode==="hdr"){
+      const bracket=await captureCamera.captureExposureBracket(captureAspect,framingPoint,finalZoom,captureQuality,status=>{
+        $("capture-only-status").textContent=status.toUpperCase();
+        $("camera-live-info").querySelector("p").textContent=status;
+      });
+      const profile=PHOTO_QUALITY_PRESETS[captureQuality];
+      computationalInfo=await mergeComputationalFrames(bracket.frames,{
+        mode:"hdr",maxDimension:Math.min(profile.maxDimension,2200),jpegQuality:profile.jpegQuality,
+        onProgress:status=>{$("capture-only-status").textContent=status.toUpperCase();$("camera-live-info").querySelector("p").textContent=status;}
+      });
+      blob=computationalInfo.blob;
+      captureCamera.lastCaptureInfo={...captureCamera.lastCaptureInfo,label:profile.label,width:computationalInfo.width,height:computationalInfo.height,megapixels:computationalInfo.megapixels,bytes:computationalInfo.bytes,mode:"HDR",frames:bracket.frames.length,source:bracket.source,processingLimit:computationalInfo.maxDimension};
+    }else if(captureMode==="night"){
+      const burst=await captureCamera.captureNightBurst(captureAspect,framingPoint,finalZoom,captureQuality,status=>{
+        $("capture-only-status").textContent=status.toUpperCase();
+        $("camera-live-info").querySelector("p").textContent=status;
+      });
+      const profile=PHOTO_QUALITY_PRESETS[captureQuality];
+      computationalInfo=await mergeComputationalFrames(burst.frames,{
+        mode:"night",maxDimension:Math.min(profile.maxDimension,2200),jpegQuality:profile.jpegQuality,
+        onProgress:status=>{$("capture-only-status").textContent=status.toUpperCase();$("camera-live-info").querySelector("p").textContent=status;}
+      });
+      blob=computationalInfo.blob;
+      captureCamera.lastCaptureInfo={...captureCamera.lastCaptureInfo,label:profile.label,width:computationalInfo.width,height:computationalInfo.height,megapixels:computationalInfo.megapixels,bytes:computationalInfo.bytes,mode:"Noche",frames:burst.frames.length,source:burst.source,exposureAdjusted:burst.exposureAdjusted,processingLimit:computationalInfo.maxDimension};
+    }else{
+      blob=await captureCamera.capture(captureAspect,framingPoint,finalZoom,captureQuality);
+    }
     if(!blob){toast("La cámara todavía no está lista.");return;}
     const captureInfo=captureCamera.lastCaptureInfo;
     if(captureInfo?.width&&captureInfo?.height){
       captureOriginalRatio=captureInfo.width/captureInfo.height;
-      $("camera-live-info").querySelector("p").textContent=`${captureInfo.label} · ${captureInfo.width} × ${captureInfo.height} px · ${captureInfo.megapixels} MP · ${captureInfo.source}.`;
+      const modeText=captureInfo.mode?`${captureInfo.mode} · ${captureInfo.frames} tomas · `:"";
+      const resolutionNote=captureInfo.processingLimit?` · salida limitada a ${captureInfo.processingLimit} px para procesar en el teléfono`:"";
+      $("camera-live-info").querySelector("p").textContent=`${modeText}${captureInfo.label} · ${captureInfo.width} × ${captureInfo.height} px · ${captureInfo.megapixels} MP${resolutionNote}.`;
     }
     showImage(blob,true);
-    if(captureInfo)updateCaptureQualityNote({width:captureInfo.width,height:captureInfo.height,stillAvailable:captureInfo.source.includes("sensor")});
-    toast(captureInfo?`Foto ${captureInfo.label.toLowerCase()} · ${captureInfo.megapixels} MP`:"Fotografía capturada");
-  }catch(error){console.error(error);toast(error.message||"No se pudo tomar la fotografía.");}
+    if(captureInfo)updateCaptureQualityNote({width:captureInfo.width,height:captureInfo.height,stillAvailable:String(captureInfo.source||"").includes("sensor")});
+    toast(captureInfo?`Foto ${captureInfo.mode||captureInfo.label} · ${captureInfo.megapixels} MP`:"Fotografía capturada");
+  }catch(error){
+    console.error(error);
+    toast(error.message||"No se pudo tomar la fotografía.");
+  }finally{
+    shutter.disabled=!captureCamera.stream;
+    $("capture-only-status").textContent=captureCamera.stream?"VISTA EN DIRECTO":"FOTOGRAFÍA LISTA";
+  }
 });
 
 $("capture-only-retake").addEventListener("click",activateCaptureOnlyCamera);
@@ -628,10 +861,19 @@ $("capture-grid-toggle").addEventListener("click",()=>{
   $("capture-grid-lines").hidden=visible;
 });
 
-$("capture-zoom").addEventListener("input",event=>$("capture-zoom-output").textContent=`${Number(event.target.value).toFixed(1)}×`);
+$("capture-zoom").addEventListener("input",event=>{
+  const value=Number(event.target.value);
+  $("capture-zoom-output").textContent=`${value.toFixed(1)}×`;
+  if(zoomControlMode==="digital")captureCamera.setSoftwareZoom(value).catch(error=>console.warn(error));
+});
 $("capture-zoom").addEventListener("change",async event=>{
-  try{await captureCamera.setControl("zoom",Number(event.target.value));}
-  catch(error){toast("El navegador no permitió cambiar el zoom.");console.warn(error);}
+  try{
+    const value=Number(event.target.value);
+    if(zoomControlMode==="hardware")await captureCamera.setControl("zoom",value);
+    else await captureCamera.setSoftwareZoom(value);
+    const note=$("capture-zoom-note");
+    if(note&&zoomControlMode==="digital")note.textContent=value>1?"Zoom digital activo: el recorte reduce el detalle disponible.":"Vista sin ampliación digital.";
+  }catch(error){toast("El navegador no permitió cambiar el zoom.");console.warn(error);}
 });
 $("capture-exposure").addEventListener("input",event=>{
   const value=Number(event.target.value);$("capture-exposure-output").textContent=`${value>0?"+":""}${value.toFixed(1)} EV`;
@@ -985,6 +1227,8 @@ $("clear-history").addEventListener("click",()=>{
 });
 
 populatePhotographerControls(photographerPrefs.profile,photographerPrefs.framing,photographerPrefs.look);
+updateCaptureModeUI();
+$("hdr-mode-toggle").disabled=true;
 $("share-edited-photo").disabled=true;
 $("portrait-blur-output").textContent=`${$("portrait-blur-amount").value} / 20`;
 updateCaptureRatioUI();
@@ -994,4 +1238,4 @@ gallery.refresh().catch(error=>{console.error(error);toast("No se pudo abrir la 
 if("serviceWorker" in navigator&&location.protocol!=="file:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(error=>console.warn("Service worker no disponible",error)));
 }
-window.addEventListener("beforeunload",()=>{captureCamera.stop();releaseCurrentPortraitAnalysis();if(guidanceTimer)window.clearInterval(guidanceTimer);if(capturePreviewUrl)URL.revokeObjectURL(capturePreviewUrl);});
+window.addEventListener("beforeunload",()=>{captureCamera.stop();stopFaceTracking();releaseCurrentPortraitAnalysis();if(guidanceTimer)window.clearInterval(guidanceTimer);if(capturePreviewUrl)URL.revokeObjectURL(capturePreviewUrl);});

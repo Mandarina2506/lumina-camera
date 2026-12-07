@@ -1,10 +1,10 @@
-const CACHE="lumina-shell-v1-7";
+const CACHE="lumina-shell-v1-8";
 const REMOTE_ASSET_HOSTS=new Set(["cdn.jsdelivr.net","storage.googleapis.com","tfhub.dev"]);
 const CORE=[
   "./","./index.html","./css/styles.css","./js/app.js","./js/camera.js",
   "./js/photo-analysis.js","./js/scene-classifier.js","./js/analysis-history.js",
   "./js/image-editor.js","./js/gallery.js","./js/object-detection.js","./js/ai-photography.js",
-  "./js/portrait-studio.js","./manifest.json"
+  "./js/portrait-studio.js","./js/computational-photo.js","./manifest.json"
 ];
 self.addEventListener("install",event=>event.waitUntil(
   caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())

@@ -8,7 +8,7 @@
 <meta content="LUMINA, cámara y estudio fotográfico privado con análisis y revelado local." name="description"/>
 <link href="./manifest.json" rel="manifest"/>
 <link href="./css/styles.css" rel="stylesheet"/>
-<title>LUMINA · Camera Studio v1.7</title>
+<title>LUMINA · Camera Studio v1.8</title>
 </head>
 <body>
 <div class="app-shell">
@@ -33,6 +33,7 @@
 <span class="quick-control-icon">▣</span><span id="active-ratio-label">4:3</span><span class="quick-control-chevron">⌄</span>
 </button>
 <button aria-pressed="false" class="quick-control ai-quick-control" id="ai-compose-toggle" title="Guía de composición con IA" type="button"><span class="quick-control-icon">✧</span><span>Guía IA</span></button>
+<button aria-pressed="false" class="quick-control face-quick-control" id="face-track-toggle" title="Seguimiento facial en tiempo real" type="button"><span class="quick-control-icon">◎</span><span>Rostros</span></button>
 <button aria-pressed="true" class="quick-control" id="capture-grid-toggle" title="Cuadrícula" type="button"><span class="quick-control-icon">▦</span><span>Cuadrícula</span></button>
 <button aria-controls="device-controls" aria-expanded="false" class="quick-control" id="camera-settings-toggle" title="Ajustes de cámara" type="button"><span class="quick-control-icon">⚙</span><span>Ajustes</span></button>
 </div>
@@ -52,6 +53,11 @@
 <div class="ai-compose-target" id="ai-compose-target"><span></span></div>
 <div class="ai-compose-caption"><strong id="ai-compose-label">Buscando sujeto…</strong><span id="ai-compose-tip">La guía funciona localmente.</span></div>
 </div>
+<div aria-live="polite" class="face-tracking-overlay" hidden="" id="face-tracking-overlay">
+<div class="face-tracking-box" id="face-tracking-box"></div>
+<div class="face-tracking-target" id="face-tracking-target"></div>
+<div class="face-tracking-caption"><strong id="face-tracking-label">Buscando rostro…</strong><span id="face-tracking-tip">Tocá un rostro para seguirlo.</span></div>
+</div>
 </div>
 <div class="capture-only-placeholder" id="capture-only-placeholder">
 <span class="camera-glyph">◉</span>
@@ -64,6 +70,11 @@
 <div aria-live="polite" class="camera-live-info" id="camera-live-info">
 <span class="guidance-dot"></span>
 <p>La asistencia de luz aparecerá aquí mientras encuadrás.</p>
+</div>
+<div aria-label="Modo de captura" class="capture-mode-strip" id="capture-mode-strip" role="group">
+<button aria-pressed="true" class="capture-mode-option active" data-capture-mode="photo" id="photo-mode-toggle" type="button">Foto</button>
+<button aria-pressed="false" class="capture-mode-option" data-capture-mode="hdr" id="hdr-mode-toggle" type="button" title="Combina varias exposiciones cuando la cámara permite controlarlas">HDR</button>
+<button aria-pressed="false" class="capture-mode-option" data-capture-mode="night" id="night-mode-toggle" type="button">Noche</button>
 </div>
 <section class="ratio-control-block" hidden="" id="capture-ratio-menu">
 <div class="ratio-control-heading"><strong>Relación de aspecto</strong><span id="capture-ratio-description">Recorte centrado · 4:3</span></div>
@@ -90,10 +101,11 @@
 </select>
 <small class="quality-note" id="capture-quality-note">La resolución final depende de lo que permita la cámara.</small>
 </div>
-<div class="device-range" hidden="" id="capture-zoom-wrap"><div><label for="capture-zoom">Zoom</label><output id="capture-zoom-output">1×</output></div><input id="capture-zoom" max="1" min="1" step="0.1" type="range" value="1"/></div>
+<div class="device-range" id="capture-zoom-wrap"><div><label for="capture-zoom">Zoom</label><output id="capture-zoom-output">1×</output></div><input id="capture-zoom" max="3" min="1" step="0.1" type="range" value="1"/><small class="control-note" id="capture-zoom-note">El zoom disponible depende de la cámara.</small></div>
 <div class="device-range" hidden="" id="capture-exposure-wrap"><div><label for="capture-exposure">Exposición</label><output id="capture-exposure-output">0</output></div><input id="capture-exposure" max="0" min="0" step="0.1" type="range" value="0"/></div>
 <div class="device-select" hidden="" id="capture-focus-wrap"><label for="capture-focus">Enfoque</label><select id="capture-focus"></select></div>
 <p class="device-controls-note" id="device-controls-note">Los controles aparecen solo cuando el navegador y la cámara los exponen.</p>
+<p class="device-controls-note" id="capture-mode-note">HDR necesita compensación de exposición del dispositivo. Noche combina varias tomas y requiere mantener el teléfono quieto.</p>
 </div>
 </details>
 <div class="camera-bottom-panel">
@@ -339,7 +351,7 @@
 </details></div>
 </div>
 </section></main>
-<footer><span>LUMINA v1.7</span><span>LOCAL FIRST · TUS FOTOS PERMANECEN EN TU DISPOSITIVO</span></footer>
+<footer><span>LUMINA v1.8</span><span>LOCAL FIRST · TUS FOTOS PERMANECEN EN TU DISPOSITIVO</span></footer>
 </div>
 <div aria-live="polite" class="toast" id="toast" role="status"></div>
 <script src="./js/app.js" type="module"></script>

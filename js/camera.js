@@ -16,7 +16,7 @@ export function getCenteredCrop(sourceWidth, sourceHeight, aspect = "original", 
   if (sourceRatio > targetRatio) sw = sourceHeight * targetRatio;
   else if (sourceRatio < targetRatio) sh = sourceWidth / targetRatio;
 
-  const safeZoom = Math.max(1, Math.min(1.35, Number(zoom) || 1));
+  const safeZoom = Math.max(1, Math.min(3, Number(zoom) || 1));
   sw /= safeZoom;
   sh /= safeZoom;
   const centerX = Number.isFinite(focalPoint?.x) ? Math.max(0, Math.min(1, focalPoint.x)) * sourceWidth : sourceWidth / 2;
@@ -40,6 +40,8 @@ export class CameraController {
     this.photoCapabilities = null;
     this.qualityKey = "high";
     this.lastCaptureInfo = null;
+    this.softwareZoom = 1;
+    this.hardwareZoom = false;
   }
 
   async start(qualityKey = this.qualityKey) {
@@ -65,6 +67,7 @@ export class CameraController {
     this.video.srcObject = this.stream;
     await this.video.play();
     await this.prepareImageCapture();
+    this.configureZoomMode();
     return this.getCaptureInfo();
   }
 
@@ -101,6 +104,7 @@ export class CameraController {
         console.info("La cámara no aceptó el cambio de resolución solicitado.", error);
       }
       await this.prepareImageCapture();
+      this.configureZoomMode();
     }
     return this.getCaptureInfo();
   }
@@ -117,6 +121,53 @@ export class CameraController {
   getSettings() {
     const track = this.getTrack();
     try { return track?.getSettings?.() || {}; } catch { return {}; }
+  }
+
+  configureZoomMode() {
+    const capabilities = this.getCapabilities();
+    this.hardwareZoom = Boolean(capabilities.zoom && Number.isFinite(capabilities.zoom.min) && Number.isFinite(capabilities.zoom.max));
+    if (this.hardwareZoom) {
+      const settings = this.getSettings();
+      this.softwareZoom = 1;
+      this.video.style.transform = "";
+      return { mode: "hardware", min: capabilities.zoom.min, max: capabilities.zoom.max, value: settings.zoom || capabilities.zoom.min };
+    }
+    this.softwareZoom = Math.max(1, Math.min(3, this.softwareZoom || 1));
+    this.video.style.transform = `scale(${this.softwareZoom})`;
+    this.video.style.transformOrigin = "center center";
+    return { mode: "digital", min: 1, max: 3, value: this.softwareZoom };
+  }
+
+  async setSoftwareZoom(value) {
+    if (this.hardwareZoom) throw new Error("El zoom del dispositivo está disponible; utilizá su control nativo.");
+    this.softwareZoom = Math.max(1, Math.min(3, Number(value) || 1));
+    this.video.style.transform = `scale(${this.softwareZoom})`;
+    this.video.style.transformOrigin = "center center";
+    return this.softwareZoom;
+  }
+
+  getZoomState() {
+    if (this.hardwareZoom) {
+      const settings = this.getSettings();
+      const capabilities = this.getCapabilities();
+      return { mode: "hardware", value: settings.zoom || capabilities.zoom?.min || 1 };
+    }
+    return { mode: "digital", value: this.softwareZoom || 1 };
+  }
+
+  getExposureCompensationRange() {
+    const range = this.getCapabilities().exposureCompensation;
+    if (!range || !Number.isFinite(range.min) || !Number.isFinite(range.max)) return null;
+    return range;
+  }
+
+  async setExposureCompensation(value) {
+    const range = this.getExposureCompensationRange();
+    if (!range) throw new Error("Esta cámara no expone control de compensación de exposición.");
+    const bounded = Math.max(range.min, Math.min(range.max, Number(value)));
+    await this.setControl("exposureCompensation", bounded);
+    await new Promise(resolve => setTimeout(resolve, 180));
+    return this.getSettings().exposureCompensation ?? bounded;
   }
 
   getStillPhotoSettings(profile = PHOTO_QUALITY_PRESETS[this.qualityKey]) {
@@ -227,10 +278,89 @@ export class CameraController {
     }
   }
 
+  async captureExposureBracket(aspect = "original", focalPoint = null, zoom = 1, qualityKey = this.qualityKey, onProgress = () => {}) {
+    const range = this.getExposureCompensationRange();
+    if (!range || range.max - range.min < 0.8) {
+      throw new Error("HDR real no está disponible: el navegador no expone un rango suficiente de compensación de exposición.");
+    }
+    const track = this.getTrack();
+    const original = this.getSettings().exposureCompensation ?? 0;
+    const step = Number.isFinite(range.step) && range.step > 0 ? range.step : 0.1;
+    const clamp = value => Math.max(range.min, Math.min(range.max, value));
+    const snap = value => Number(clamp(range.min + Math.round((clamp(value) - range.min) / step) * step).toFixed(3));
+    let exposures = [...new Set([-1.3, 0, 1.3].map(offset => snap(original + offset)))];
+    if (exposures.length < 3) {
+      exposures = [...new Set([snap(range.min), snap((range.min + range.max) / 2), snap(range.max)])];
+    }
+    if (exposures.length < 3) throw new Error("El rango de exposición disponible no permite tres niveles HDR distintos.");
+    const frames = [];
+    try {
+      for (let index = 0; index < exposures.length; index++) {
+        onProgress(`HDR · exposición ${index + 1} de ${exposures.length}`);
+        await this.setExposureCompensation(exposures[index]);
+        const blob = await this.capture(aspect, focalPoint, zoom, qualityKey);
+        if (!blob) throw new Error("La cámara no devolvió una imagen para el HDR.");
+        frames.push(blob);
+      }
+      const profile = PHOTO_QUALITY_PRESETS[qualityKey] || PHOTO_QUALITY_PRESETS.high;
+      return { frames, exposures, source: this.lastCaptureInfo?.source || (profile.useStillPhoto && this.imageCapture ? "captura fija del sensor" : "fotogramas de cámara") };
+    } finally {
+      try {
+        if (track?.readyState === "live") await this.setExposureCompensation(original);
+      } catch (error) {
+        console.warn("No se pudo restaurar la exposición original después del HDR.", error);
+      }
+    }
+  }
+
+  async captureNightBurst(aspect = "original", focalPoint = null, zoom = 1, qualityKey = this.qualityKey, onProgress = () => {}) {
+    const range = this.getExposureCompensationRange();
+    const track = this.getTrack();
+    const original = this.getSettings().exposureCompensation ?? 0;
+    let exposureUsed = original;
+    let exposureAdjusted = false;
+    if (range) exposureUsed = Math.max(range.min, Math.min(range.max, original + 0.55));
+    const frames = [];
+    try {
+      if (range && exposureUsed !== original) {
+        try {
+          await this.setExposureCompensation(exposureUsed);
+          exposureAdjusted = true;
+        } catch (error) {
+          exposureUsed = original;
+          console.info("El control de exposición no aceptó el ajuste nocturno; se continúa con la exposición automática.", error);
+        }
+      }
+      for (let index = 0; index < 4; index++) {
+        onProgress(`Noche · fotografía ${index + 1} de 4. Mantené el teléfono quieto.`);
+        const blob = await this.capture(aspect, focalPoint, zoom, qualityKey);
+        if (!blob) throw new Error("La cámara no devolvió una imagen para el modo noche.");
+        frames.push(blob);
+        if (index < 3) await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      const profile = PHOTO_QUALITY_PRESETS[qualityKey] || PHOTO_QUALITY_PRESETS.high;
+      return {
+        frames,
+        exposureUsed,
+        exposureAdjusted,
+        source: this.lastCaptureInfo?.source || (profile.useStillPhoto && this.imageCapture ? "captura fija del sensor" : "fotogramas de cámara")
+      };
+    } finally {
+      try {
+        if (exposureAdjusted && track?.readyState === "live") await this.setExposureCompensation(original);
+      } catch (error) {
+        console.warn("No se pudo restaurar la exposición original después del modo noche.", error);
+      }
+    }
+  }
+
   stop() {
     this.stream?.getTracks().forEach(track => track.stop());
     this.stream = null;
     this.imageCapture = null;
     this.photoCapabilities = null;
+    this.hardwareZoom = false;
+    this.softwareZoom = 1;
+    if (this.video) this.video.style.transform = "";
   }
 }

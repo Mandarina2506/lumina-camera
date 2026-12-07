@@ -535,6 +535,7 @@ footer{color:#77818a;border-color:#ffffff12}
 }
 
 /* LUMINA v1.7 · calidad de captura y herramientas de retrato local */
+/* LUMINA v1.8 · HDR, noche, seguimiento facial y zoom */
 .quality-select{grid-column:1/-1;padding:11px 12px;border:1px solid #ffffff12;border-radius:10px;background:#ffffff05}
 .quality-select label{font-size:10px;font-weight:700;color:#f0f2f4}
 .quality-select select{width:100%;min-height:38px;font-size:10px}
@@ -565,3 +566,35 @@ footer{color:#77818a;border-color:#ffffff12}
 }
 /* Keep the portrait tools spaced as a compact vertical workspace when its tab is active. */
 .editor-tab-panel.portrait-editor-panel.active{display:flex}
+
+/* LUMINA v1.8 · fotografía computacional y seguimiento facial */
+.camera-quick-controls{overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.camera-quick-controls::-webkit-scrollbar{display:none}
+.face-quick-control{border-color:#c7d9ee24;color:#d9e7f5}
+.face-quick-control.active{background:#c7d9ee;color:#141920;border-color:#e2edf8}
+.face-quick-control.active .quick-control-icon{color:#141920}
+.capture-mode-strip{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 10px;background:#0b0d10;border-top:1px solid #ffffff0a;border-bottom:1px solid #ffffff0a}
+.capture-mode-option{min-width:67px;min-height:29px;padding:0 13px;border:1px solid transparent;border-radius:18px;background:transparent;color:#aeb6be;font-size:9px;font-weight:750;letter-spacing:.04em;cursor:pointer}
+.capture-mode-option:hover{background:#ffffff0a}
+.capture-mode-option.active{background:#f2f4f6;color:#141619;border-color:#f2f4f6}
+.capture-mode-option[data-capture-mode="hdr"].active{background:#e3d4b8;border-color:#e3d4b8;color:#201b14}
+.capture-mode-option[data-capture-mode="night"].active{background:#c6d8ed;border-color:#c6d8ed;color:#111a27}
+.capture-mode-option:disabled{opacity:.35;cursor:not-allowed}
+.face-tracking-overlay{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+.face-tracking-box{position:absolute;left:35%;top:24%;width:30%;height:35%;border:1.5px solid #a8d9f6;border-radius:18px;box-shadow:0 0 0 1px #06101a77,0 0 22px #80c9f255;transition:left .22s ease,top .22s ease,width .22s ease,height .22s ease}
+.face-tracking-box::before,.face-tracking-box::after{content:"";position:absolute;width:13px;height:13px;border-color:#e6f5ff;border-style:solid}
+.face-tracking-box::before{left:-2px;top:-2px;border-width:2px 0 0 2px;border-radius:5px 0 0}
+.face-tracking-box::after{right:-2px;bottom:-2px;border-width:0 2px 2px 0;border-radius:0 0 5px}
+.face-tracking-target{position:absolute;width:9px;height:9px;border:1px solid #f5fbff;border-radius:50%;background:#8bc9ed;box-shadow:0 0 0 5px #8bc9ed35;transform:translate(-50%,-50%);transition:left .22s ease,top .22s ease}
+.face-tracking-caption{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 12px;border:1px solid #b7dff533;border-radius:12px;background:#07111bda;color:#f3f9fd;text-align:center;backdrop-filter:blur(10px)}
+.face-tracking-caption strong{font-size:10px}.face-tracking-caption span{font-size:8px;color:#d0e5f2;line-height:1.35}
+.device-range .control-note{display:block;margin-top:5px;color:#85909a;font-size:8px;line-height:1.4}
+.camera-screen .capture-only-viewfinder video{transition:transform .16s ease-out;transform-origin:center center}
+@media(max-width:600px){
+  .capture-mode-strip{gap:5px;padding:5px 8px}
+  .capture-mode-option{min-width:59px;min-height:28px;padding:0 11px;font-size:8px}
+  .face-tracking-caption{bottom:48px;padding:7px 10px}
+  .face-tracking-caption strong{font-size:9px}.face-tracking-caption span{font-size:7px}
+  .camera-quick-controls{justify-content:flex-start;gap:3px}
+  .camera-quick-controls .quick-control{flex:0 0 auto}
+}

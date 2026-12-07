@@ -1,11 +1,13 @@
-// Detección facial y separación de persona/fondo con modelos públicos ejecutados localmente.
-// La fotografía se procesa dentro del navegador; solo se descargan los archivos del modelo.
+// Detección facial en vivo y separación de persona/fondo con modelos públicos.
+// Los modelos se descargan por primera vez; las imágenes se procesan en el navegador.
 const TFJS_URL = "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js";
 const FACE_MODEL_URL = "https://cdn.jsdelivr.net/npm/@tensorflow-models/face-detection@1.0.3/dist/face-detection.min.js";
 const BODY_MODEL_URL = "https://cdn.jsdelivr.net/npm/@tensorflow-models/body-segmentation@1.0.2/dist/body-segmentation.min.js";
 
 const scriptPromises = new Map();
-let modelsPromise = null;
+let runtimePromise = null;
+let faceDetectorPromise = null;
+let segmenterPromise = null;
 
 function loadScript(src) {
   if (scriptPromises.has(src)) return scriptPromises.get(src);
@@ -34,15 +36,12 @@ function loadScript(src) {
   return promise;
 }
 
-async function getModels(onStatus = () => {}) {
-  if (!modelsPromise) {
-    modelsPromise = (async () => {
-      onStatus("Preparando los modelos de retrato…");
+async function ensureTensorFlow(onStatus = () => {}) {
+  if (!runtimePromise) {
+    runtimePromise = (async () => {
+      onStatus("Preparando TensorFlow.js…");
       if (!window.tf) await loadScript(TFJS_URL);
-      await Promise.all([loadScript(FACE_MODEL_URL), loadScript(BODY_MODEL_URL)]);
-      if (!window.tf || !window.faceDetection || !window.bodySegmentation) {
-        throw new Error("Los modelos de retrato no están disponibles en este navegador.");
-      }
+      if (!window.tf) throw new Error("TensorFlow.js no está disponible en este navegador.");
       let backendReady = false;
       try {
         if (window.tf.getBackend() === "webgl") backendReady = true;
@@ -52,24 +51,50 @@ async function getModels(onStatus = () => {}) {
         try { await window.tf.setBackend("cpu"); } catch {}
       }
       await window.tf.ready();
-      onStatus("Cargando detector facial y segmentación de persona…");
-      const [faceDetector, segmenter] = await Promise.all([
-        window.faceDetection.createDetector(
-          window.faceDetection.SupportedModels.MediaPipeFaceDetector,
-          { runtime: "tfjs", modelType: "short", maxFaces: 6 }
-        ),
-        window.bodySegmentation.createSegmenter(
-          window.bodySegmentation.SupportedModels.MediaPipeSelfieSegmentation,
-          { runtime: "tfjs", modelType: "general" }
-        )
-      ]);
-      return { faceDetector, segmenter };
     })().catch(error => {
-      modelsPromise = null;
+      runtimePromise = null;
       throw error;
     });
   }
-  return modelsPromise;
+  return runtimePromise;
+}
+
+async function getFaceDetector(onStatus = () => {}) {
+  if (!faceDetectorPromise) {
+    faceDetectorPromise = (async () => {
+      await ensureTensorFlow(onStatus);
+      onStatus("Cargando detector facial local…");
+      await loadScript(FACE_MODEL_URL);
+      if (!window.faceDetection) throw new Error("El detector facial no está disponible.");
+      return window.faceDetection.createDetector(
+        window.faceDetection.SupportedModels.MediaPipeFaceDetector,
+        { runtime: "tfjs", modelType: "short", maxFaces: 6 }
+      );
+    })().catch(error => {
+      faceDetectorPromise = null;
+      throw error;
+    });
+  }
+  return faceDetectorPromise;
+}
+
+async function getSegmenter(onStatus = () => {}) {
+  if (!segmenterPromise) {
+    segmenterPromise = (async () => {
+      await ensureTensorFlow(onStatus);
+      onStatus("Cargando segmentación de persona…");
+      await loadScript(BODY_MODEL_URL);
+      if (!window.bodySegmentation) throw new Error("La segmentación de persona no está disponible.");
+      return window.bodySegmentation.createSegmenter(
+        window.bodySegmentation.SupportedModels.MediaPipeSelfieSegmentation,
+        { runtime: "tfjs", modelType: "general" }
+      );
+    })().catch(error => {
+      segmenterPromise = null;
+      throw error;
+    });
+  }
+  return segmenterPromise;
 }
 
 function normalizeFace(face, width, height) {
@@ -83,14 +108,32 @@ function normalizeFace(face, width, height) {
   y = Math.max(0, Math.min(height, y));
   w = Math.max(0, Math.min(width - x, w));
   h = Math.max(0, Math.min(height - y, h));
-  return { x, y, width: w, height: h, area: w * h, center: { x: (x + w / 2) / width, y: (y + h / 2) / height } };
+  const scoreValue = face.score ?? face.probability ?? face.box?.score ?? 0;
+  const score = Array.isArray(scoreValue) ? Number(scoreValue[0]) || 0 : Number(scoreValue) || 0;
+  return {
+    x, y, width: w, height: h, area: w * h, score,
+    center: { x: (x + w / 2) / width, y: (y + h / 2) / height },
+    normalized: [x / width, y / height, w / width, h / height]
+  };
+}
+
+export async function detectFacesFromSource(source, onStatus = () => {}) {
+  const width = source?.videoWidth || source?.naturalWidth || source?.width;
+  const height = source?.videoHeight || source?.naturalHeight || source?.height;
+  if (!source || !width || !height) throw new Error("La vista previa todavía no está lista para detectar rostros.");
+  const detector = await getFaceDetector(onStatus);
+  const rawFaces = await detector.estimateFaces(source, { flipHorizontal: false });
+  return {
+    width, height,
+    faces: rawFaces.map(face => normalizeFace(face, width, height)).filter(Boolean)
+  };
 }
 
 export async function analyzePortrait(blob, onStatus = () => {}) {
   if (!blob || !blob.type?.startsWith("image/")) throw new Error("No hay una fotografía válida para analizar.");
   const bitmap = await createImageBitmap(blob);
   try {
-    const { faceDetector, segmenter } = await getModels(onStatus);
+    const [faceDetector, segmenter] = await Promise.all([getFaceDetector(onStatus), getSegmenter(onStatus)]);
     onStatus("Reconociendo rostros…");
     let rawFaces = [];
     let faceError = null;
@@ -108,14 +151,7 @@ export async function analyzePortrait(blob, onStatus = () => {}) {
       flipHorizontal: false
     });
     if (!segmentations?.length) throw new Error("No se detectó una persona suficientemente clara para separar el fondo.");
-    return {
-      bitmap,
-      width: bitmap.width,
-      height: bitmap.height,
-      faces,
-      faceError,
-      segmentations
-    };
+    return { bitmap, width: bitmap.width, height: bitmap.height, faces, faceError, segmentations };
   } catch (error) {
     bitmap.close?.();
     throw error;
@@ -134,13 +170,8 @@ export async function renderPortraitBokeh(analysis, blurAmount = 10, maxDimensio
   canvas.width = width;
   canvas.height = height;
   await window.bodySegmentation.drawBokehEffect(
-    canvas,
-    analysis.bitmap,
-    analysis.segmentations,
-    0.5,
-    amount,
-    Math.max(1, Math.round(amount * 0.25)),
-    false
+    canvas, analysis.bitmap, analysis.segmentations, 0.5, amount,
+    Math.max(1, Math.round(amount * 0.25)), false
   );
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => blob
