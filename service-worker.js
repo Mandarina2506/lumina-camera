@@ -1,9 +1,9 @@
-const CACHE="lumina-shell-v1-2";
+const CACHE="lumina-shell-v1-3";
 const REMOTE_ASSET_HOSTS=new Set(["cdn.jsdelivr.net","storage.googleapis.com","tfhub.dev"]);
 const CORE=[
   "./","./index.html","./css/styles.css","./js/app.js","./js/camera.js",
   "./js/photo-analysis.js","./js/scene-classifier.js","./js/analysis-history.js",
-  "./js/image-editor.js","./js/gallery.js","./manifest.json"
+  "./js/image-editor.js","./js/gallery.js","./js/object-detection.js","./manifest.json"
 ];
 self.addEventListener("install",event=>event.waitUntil(
   caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())

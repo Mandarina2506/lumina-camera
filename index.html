@@ -7,18 +7,18 @@
   <meta name="description" content="LUMINA, cámara y estudio fotográfico privado con análisis y revelado local.">
   <link rel="manifest" href="./manifest.json">
   <link rel="stylesheet" href="./css/styles.css">
-  <title>LUMINA · Camera Studio</title>
+  <title>LUMINA · Camera Studio v1.3</title>
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <a class="brand" href="#camera" aria-label="LUMINA inicio">
+      <a class="brand" href="#capture-panel" aria-label="LUMINA inicio">
         <span class="brand-mark">L</span>
         <span class="brand-word">LUMINA<small>CAMERA STUDIO</small></span>
       </a>
       <div class="topbar-right">
         <span class="privacy-pill"><i></i> PROCESAMIENTO LOCAL</span>
-        <span class="version-label">v1.2</span>
+        <span class="version-label">v1.3</span>
       </div>
     </header>
 
@@ -32,14 +32,84 @@
       </section>
 
       <nav class="tabs main-tabs" aria-label="Navegación principal">
-        <button class="tab active" data-tab="camera" type="button"><span class="tab-icon">◉</span><span>Cámara</span></button>
-        <button class="tab" data-tab="editor" type="button"><span class="tab-icon">✧</span><span>Editor</span></button>
+        <button class="tab active" data-tab="capture" type="button"><span class="tab-icon">◉</span><span>Captura</span></button>
+        <button class="tab" data-tab="camera" type="button"><span class="tab-icon">✧</span><span>Asistente</span></button>
+        <button class="tab" data-tab="editor" type="button"><span class="tab-icon">◫</span><span>Editor</span></button>
         <button class="tab" data-tab="gallery" type="button"><span class="tab-icon">▦</span><span>Galería</span><span id="gallery-count" class="count-pill">0</span></button>
       </nav>
 
-      <section id="camera-panel" class="panel active">
+      <section id="capture-panel" class="panel active">
+        <div class="page-heading capture-page-heading">
+          <div><p class="eyebrow">MODO DE CAPTURA</p><h2>Tu momento, sin distracciones</h2><p class="muted">Una cámara directa. Elegí el encuadre y dispará.</p></div>
+          <span class="device-status"><i></i> Captura local</span>
+        </div>
+        <div class="capture-only-layout">
+          <section class="capture-only-card">
+            <div class="capture-stage">
+              <div class="capture-only-viewfinder" id="capture-only-viewfinder" style="--capture-aspect: 4 / 3">
+                <video id="capture-only-video" autoplay playsinline muted hidden></video>
+                <canvas id="capture-only-canvas" hidden></canvas>
+                <img id="capture-only-preview" alt="Fotografía capturada" hidden>
+                <div class="capture-only-overlay">
+                  <div class="focus-corners"></div>
+                  <div class="grid-lines" id="capture-grid-lines"></div>
+                  <span class="viewfinder-label" id="capture-only-status">CÁMARA INACTIVA</span>
+                  <span class="viewfinder-badge">LUMINA <span>·</span> CAPTURE</span>
+                </div>
+                <div class="capture-only-placeholder" id="capture-only-placeholder">
+                  <span class="camera-glyph">◉</span>
+                  <strong>Prepará tu encuadre</strong>
+                  <span>Activá la cámara para empezar a fotografiar.</span>
+                </div>
+              </div>
+            </div>
+            <div class="ratio-control-block">
+              <div class="ratio-control-heading"><strong>Relación de aspecto</strong><span id="capture-ratio-description">Recorte centrado · 4:3</span></div>
+              <div class="ratio-options" id="capture-ratio-options" role="group" aria-label="Elegir relación de aspecto">
+                <button class="ratio-option" type="button" data-ratio="original" aria-pressed="false">Original</button>
+                <button class="ratio-option active" type="button" data-ratio="4:3" aria-pressed="true">4:3</button>
+                <button class="ratio-option" type="button" data-ratio="16:9" aria-pressed="false">16:9</button>
+                <button class="ratio-option" type="button" data-ratio="1:1" aria-pressed="false">1:1</button>
+                <button class="ratio-option" type="button" data-ratio="3:2" aria-pressed="false">3:2</button>
+                <button class="ratio-option" type="button" data-ratio="9:16" aria-pressed="false">9:16</button>
+              </div>
+              <p class="ratio-help">La proporción se aplica al archivo final, no solamente a la vista previa. El recorte conserva la mayor resolución disponible del flujo de cámara.</p>
+            </div>
+            <div class="capture-only-controls" id="capture-live-controls">
+              <button class="button secondary" id="capture-only-start" type="button"><span class="button-symbol">◉</span><span>Activar cámara</span></button>
+              <button class="button primary shutter" id="capture-only-shutter" type="button" disabled aria-label="Tomar fotografía"><span></span></button>
+              <button class="button secondary" id="capture-grid-toggle" type="button" aria-pressed="true">Cuadrícula</button>
+            </div>
+            <div class="capture-result-controls" id="capture-result-controls" hidden>
+              <button class="button secondary" id="capture-only-retake" type="button">Repetir</button>
+              <button class="button primary" id="capture-only-save" type="button">Guardar en galería</button>
+              <button class="button secondary" id="capture-only-download" type="button">Descargar</button>
+            </div>
+            <details class="device-controls" id="device-controls">
+              <summary>Controles del dispositivo <span>Zoom y exposición, si están disponibles</span></summary>
+              <div class="device-controls-grid">
+                <div class="device-range" id="capture-zoom-wrap" hidden><div><label for="capture-zoom">Zoom</label><output id="capture-zoom-output">1×</output></div><input id="capture-zoom" type="range" min="1" max="1" step="0.1" value="1"></div>
+                <div class="device-range" id="capture-exposure-wrap" hidden><div><label for="capture-exposure">Compensación de exposición</label><output id="capture-exposure-output">0</output></div><input id="capture-exposure" type="range" min="0" max="0" step="0.1" value="0"></div>
+                <div class="device-select" id="capture-focus-wrap" hidden><label for="capture-focus">Enfoque</label><select id="capture-focus"></select></div>
+                <p class="device-controls-note" id="device-controls-note">Los controles se muestran solo cuando el navegador y la cámara los exponen.</p>
+              </div>
+            </details>
+          </section>
+          <aside class="capture-side-card">
+            <div class="capture-side-icon">✦</div>
+            <p class="eyebrow">ASISTENCIA EN DIRECTO</p>
+            <h3>Una pequeña ayuda antes del disparo</h3>
+            <div class="live-guidance" id="capture-live-guidance" aria-live="polite"><span class="guidance-dot"></span><p>Activá la cámara para recibir una lectura básica de iluminación.</p></div>
+            <div class="capture-side-tip"><strong>Composición</strong><p>Probá ubicar el elemento principal cerca de uno de los puntos de intersección de la cuadrícula, en lugar de centrarlo automáticamente.</p></div>
+            <div class="capture-side-tip"><strong>Relación de aspecto</strong><p>4:3 ofrece un encuadre equilibrado; 16:9 es panorámico; 1:1 es cuadrado; 9:16 es vertical. “Original” evita recortar el flujo de cámara.</p></div>
+            <p class="capture-privacy-note"><span>●</span> Las fotografías se procesan y guardan localmente en este navegador.</p>
+          </aside>
+        </div>
+      </section>
+
+      <section id="camera-panel" class="panel">
         <div class="page-heading">
-          <div><p class="eyebrow">CAPTURA Y ANÁLISIS</p><h2>Tu cámara</h2></div>
+          <div><p class="eyebrow">ANÁLISIS Y APRENDIZAJE</p><h2>Asistente fotográfico</h2></div>
           <span class="device-status"><i></i> Todo se procesa en tu equipo</span>
         </div>
 
@@ -93,6 +163,7 @@
                 <button class="analysis-tab" data-analysis-tab="composition" type="button">Composición</button>
                 <button class="analysis-tab" data-analysis-tab="light" type="button">Luz</button>
                 <button class="analysis-tab" data-analysis-tab="evaluation" type="button">Puntaje</button>
+                <button class="analysis-tab" data-analysis-tab="subjects" type="button">Sujetos</button>
               </nav>
 
               <section class="analysis-pane active" id="scene-pane" data-analysis-pane="scene">
@@ -153,6 +224,16 @@
                 <div class="suggestion-box"><span class="suggestion-icon">✦</span><div><strong>La mejora más importante</strong><p id="recommendation">—</p></div></div>
                 <div class="learning-card"><span class="learning-icon">✎</span><div><strong id="learning-title">Aprendé de esta toma</strong><p id="learning-text">—</p></div></div>
                 <p class="disclaimer panel-disclaimer">*Las puntuaciones de LUMINA son orientativas. No miden el valor artístico ni sustituyen una evaluación humana.</p>
+              </section>
+
+              <section class="analysis-pane" id="subjects-pane" data-analysis-pane="subjects" hidden>
+                <div class="subjects-heading"><div><span class="section-kicker">DETECCIÓN DE OBJETOS</span><h3>Elementos reconocidos</h3></div><span class="ai-indicator"><i></i> LOCAL AI</span></div>
+                <p class="pane-intro">Usa un detector adicional para localizar objetos comunes y señalar su posición aproximada. Se descarga solo cuando lo ejecutás.</p>
+                <button class="button primary detect-subjects-button" id="detect-subjects-button" type="button">Detectar sujetos en esta foto</button>
+                <p class="subjects-status" id="subjects-status" aria-live="polite">Todavía no se ejecutó la detección.</p>
+                <canvas id="subjects-preview" class="subjects-preview" hidden></canvas>
+                <div id="subjects-list" class="subjects-list"></div>
+                <p class="disclaimer panel-disclaimer">El detector COCO-SSD reconoce un conjunto limitado de objetos cotidianos. Puede omitir sujetos pequeños, parcialmente ocultos o categorías fuera de su entrenamiento. El modelo se descarga desde un repositorio público, pero la fotografía permanece en el dispositivo.</p>
               </section>
             </div>
 
@@ -251,7 +332,7 @@
       </section>
     </main>
 
-    <footer><span>LUMINA v1.2</span><span>LOCAL FIRST · SIN CUENTAS · SIN API DE PAGO</span></footer>
+    <footer><span>LUMINA v1.3</span><span>LOCAL FIRST · SIN CUENTAS · SIN API DE PAGO</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script type="module" src="./js/app.js"></script>
