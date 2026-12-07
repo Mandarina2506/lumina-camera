@@ -1,4 +1,4 @@
-export function getCenteredCrop(sourceWidth, sourceHeight, aspect = "original") {
+export function getCenteredCrop(sourceWidth, sourceHeight, aspect = "original", focalPoint = null, zoom = 1) {
   if (!sourceWidth || !sourceHeight) throw new Error("La cámara todavía no está lista.");
   const ratios = {
     "4:3": 4 / 3,
@@ -19,6 +19,15 @@ export function getCenteredCrop(sourceWidth, sourceHeight, aspect = "original") 
     sh = sourceWidth / targetRatio;
     sy = (sourceHeight - sh) / 2;
   }
+  const safeZoom = Math.max(1, Math.min(1.35, Number(zoom) || 1));
+  if (safeZoom > 1) {
+    sw /= safeZoom;
+    sh /= safeZoom;
+  }
+  const centerX = Number.isFinite(focalPoint?.x) ? Math.max(0, Math.min(1, focalPoint.x)) * sourceWidth : sourceWidth / 2;
+  const centerY = Number.isFinite(focalPoint?.y) ? Math.max(0, Math.min(1, focalPoint.y)) * sourceHeight : sourceHeight / 2;
+  sx = Math.max(0, Math.min(sourceWidth - sw, centerX - sw / 2));
+  sy = Math.max(0, Math.min(sourceHeight - sh, centerY - sh / 2));
   return {
     sx: Math.round(sx), sy: Math.round(sy),
     sw: Math.round(sw), sh: Math.round(sh),
@@ -80,9 +89,9 @@ export class CameraController {
     return this.getSettings();
   }
 
-  capture(aspect = "original") {
+  capture(aspect = "original", focalPoint = null, zoom = 1) {
     if (!this.video.videoWidth || !this.video.videoHeight) return Promise.resolve(null);
-    const crop = getCenteredCrop(this.video.videoWidth, this.video.videoHeight, aspect);
+    const crop = getCenteredCrop(this.video.videoWidth, this.video.videoHeight, aspect, focalPoint, zoom);
     this.canvas.width = crop.width;
     this.canvas.height = crop.height;
     const context = this.canvas.getContext("2d", { alpha: false });

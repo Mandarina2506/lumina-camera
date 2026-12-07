@@ -8,7 +8,7 @@
 <meta content="LUMINA, cámara y estudio fotográfico privado con análisis y revelado local." name="description"/>
 <link href="./manifest.json" rel="manifest"/>
 <link href="./css/styles.css" rel="stylesheet"/>
-<title>LUMINA · Camera Studio v1.4</title>
+<title>LUMINA · Camera Studio v1.5</title>
 </head>
 <body>
 <div class="app-shell">
@@ -32,6 +32,7 @@
 <button aria-controls="capture-ratio-menu" aria-expanded="false" class="quick-control ratio-trigger" id="ratio-menu-toggle" type="button">
 <span class="quick-control-icon">▣</span><span id="active-ratio-label">4:3</span><span class="quick-control-chevron">⌄</span>
 </button>
+<button aria-pressed="false" class="quick-control ai-quick-control" id="ai-compose-toggle" title="Guía de composición con IA" type="button"><span class="quick-control-icon">✧</span><span>Guía IA</span></button>
 <button aria-pressed="true" class="quick-control" id="capture-grid-toggle" title="Cuadrícula" type="button"><span class="quick-control-icon">▦</span><span>Cuadrícula</span></button>
 <button aria-controls="device-controls" aria-expanded="false" class="quick-control" id="camera-settings-toggle" title="Ajustes de cámara" type="button"><span class="quick-control-icon">⚙</span><span>Ajustes</span></button>
 </div>
@@ -45,7 +46,12 @@
 <div class="grid-lines" id="capture-grid-lines"></div>
 <span class="viewfinder-label" id="capture-only-status">CÁMARA LISTA</span>
 <span class="viewfinder-badge">LUMINA</span>
-<button aria-label="Abrir análisis inteligente" class="viewfinder-ai-button" disabled="" id="open-analysis" title="Análisis inteligente" type="button">✧</button>
+<button aria-label="Abrir análisis inteligente" class="viewfinder-ai-button" disabled="" id="open-analysis" title="Análisis de la fotografía" type="button">✧</button>
+<div aria-live="polite" class="ai-compose-overlay" hidden="" id="ai-compose-overlay">
+<div class="ai-compose-box" id="ai-compose-box"></div>
+<div class="ai-compose-target" id="ai-compose-target"><span></span></div>
+<div class="ai-compose-caption"><strong id="ai-compose-label">Buscando sujeto…</strong><span id="ai-compose-tip">La guía funciona localmente.</span></div>
+</div>
 </div>
 <div class="capture-only-placeholder" id="capture-only-placeholder">
 <span class="camera-glyph">◉</span>
@@ -85,6 +91,10 @@
 <button aria-label="Importar fotografía" class="camera-round-action" id="capture-import-button" title="Importar fotografía" type="button">＋</button>
 <button aria-label="Tomar fotografía" class="button primary shutter" disabled="" id="capture-only-shutter" type="button"><span></span></button>
 <button aria-label="Abrir galería" class="camera-round-action" data-tab="gallery" id="camera-gallery-shortcut" title="Galería" type="button">▣</button>
+</div>
+<div class="ai-live-tools" hidden="" id="ai-live-tools">
+<span><i></i><strong id="ai-live-state">Guía IA activa</strong><small>Mantené pulsado un sujeto para seleccionarlo</small></span>
+<button aria-pressed="false" class="ai-auto-frame" id="auto-frame-toggle" type="button">Autoencuadre: OFF</button>
 </div>
 <div class="capture-result-controls" hidden="" id="capture-result-controls">
 <button class="button secondary" id="capture-only-retake" type="button">Repetir</button>
@@ -203,6 +213,7 @@
 <button class="analysis-tab" data-analysis-tab="light" type="button">Luz</button>
 <button class="analysis-tab" data-analysis-tab="evaluation" type="button">Puntaje</button>
 <button class="analysis-tab" data-analysis-tab="subjects" type="button">Sujetos</button>
+<button class="analysis-tab" data-analysis-tab="style" type="button">Estilo IA</button>
 </nav>
 <section class="analysis-pane active" data-analysis-pane="scene" id="scene-pane">
 <div class="scene-box">
@@ -269,6 +280,26 @@
 <div class="subjects-list" id="subjects-list"></div>
 <p class="disclaimer panel-disclaimer">El detector COCO-SSD reconoce un conjunto limitado de objetos cotidianos. Puede omitir sujetos pequeños, parcialmente ocultos o categorías fuera de su entrenamiento. El modelo se descarga desde un repositorio público, pero la fotografía permanece en el dispositivo.</p>
 </section>
+<section class="analysis-pane" data-analysis-pane="style" hidden="" id="style-pane">
+<div class="section-kicker">RECOMENDACIÓN SEGÚN LA ESCENA</div>
+<h3 class="style-section-heading">Looks sugeridos</h3>
+<p class="pane-intro">LUMINA combina la escena reconocida y las métricas de luz para sugerir un punto de partida. Podés ajustar el resultado después.</p>
+<div class="filter-recommendations" id="filter-recommendations"><span class="muted">Analizá una fotografía para recibir recomendaciones.</span></div>
+<div class="photographer-section">
+<div class="section-kicker">PERFILES FOTOGRÁFICOS LOCALES</div>
+<h3 class="style-section-heading">Elegí un fotógrafo IA</h3>
+<p class="pane-intro">Cada perfil aplica un encuadre orientativo y un revelado propio. El procesamiento permanece en el dispositivo.</p>
+<div class="photographer-grid">
+<button class="photographer-card" data-photographer="portrait" type="button">
+<span class="photographer-avatar portrait-avatar">◉</span><span class="photographer-card-copy"><strong>Retrato</strong><small>Personas · mirada · tonos suaves</small><em>Aplicar estilo</em></span>
+</button>
+<button class="photographer-card" data-photographer="landscape" type="button">
+<span class="photographer-avatar landscape-avatar">⌁</span><span class="photographer-card-copy"><strong>Paisaje</strong><small>Profundidad · cielo · detalle</small><em>Aplicar estilo</em></span>
+</button>
+</div>
+<p class="tiny-note">Estos perfiles son flujos fotográficos locales con detección y ajustes predefinidos; no son modelos generativos ni copias de los fotógrafos de DOKA.</p>
+</div>
+</section>
 </div>
 
 </aside><details class="history-block">
@@ -277,7 +308,7 @@
 </details></div>
 </div>
 </section></main>
-<footer><span>LUMINA v1.4</span><span>LOCAL FIRST · TUS FOTOS PERMANECEN EN TU DISPOSITIVO</span></footer>
+<footer><span>LUMINA v1.5</span><span>LOCAL FIRST · TUS FOTOS PERMANECEN EN TU DISPOSITIVO</span></footer>
 </div>
 <div aria-live="polite" class="toast" id="toast" role="status"></div>
 <script src="./js/app.js" type="module"></script>

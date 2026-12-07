@@ -1,10 +1,11 @@
-import { CameraController } from "./camera.js";
+import { CameraController, getCenteredCrop } from "./camera.js";
 import { analyzeImage } from "./photo-analysis.js";
 import { classifyScene } from "./scene-classifier.js";
 import { PhotoEditor } from "./image-editor.js";
 import { Gallery } from "./gallery.js";
 import { AnalysisHistory } from "./analysis-history.js";
-import { detectObjects } from "./object-detection.js";
+import { detectObjects, detectObjectsFromSource } from "./object-detection.js";
+import { getFilterRecommendations, PHOTOGRAPHER_PROFILES } from "./ai-photography.js";
 
 const $=(id)=>document.getElementById(id);
 const captureCamera=new CameraController($("capture-only-video"),$("capture-only-canvas"));
@@ -14,6 +15,7 @@ const history=new AnalysisHistory($("analysis-history"));
 const controlIds=["brightness","contrast","saturation","warmth","tint","shadows","highlights","vignette","sharpness"];
 let currentBlob=null;
 let captureBlob=null,capturePreviewUrl=null,captureAspect="4:3",captureOriginalRatio=4/3,captureSaved=false,guidanceTimer=null;
+let aiComposeEnabled=false,aiComposeTimer=null,aiComposeBusy=false,liveDetections=[],selectedLiveDetection=null,currentLiveDetection=null,composeFocalPoint=null,autoFrameEnabled=false,holdTimer=null,holdPoint=null;
 const captureAspectCSS={original:"4 / 3","4:3":"4 / 3","16:9":"16 / 9","1:1":"1 / 1","3:2":"3 / 2","9:16":"9 / 16"};
 const guidanceCanvas=document.createElement("canvas");
 guidanceCanvas.width=48;guidanceCanvas.height=36;
@@ -27,6 +29,7 @@ function toast(message){
 }
 
 function stopCaptureOnlyCamera(){
+  stopAiComposition();
   if(guidanceTimer){window.clearInterval(guidanceTimer);guidanceTimer=null;}
   $("device-controls").open=false;
   $("camera-settings-toggle").setAttribute("aria-expanded","false");
@@ -207,6 +210,163 @@ function startLiveGuidance(){
   },1300);
 }
 
+function mapDetectionToView(item){
+  const video=$("capture-only-video"),view=$("capture-only-viewfinder");
+  const [x,y,w,h]=item.normalized;
+  const sourceAspect=(video.videoWidth||1)/(video.videoHeight||1);
+  const viewAspect=(view.clientWidth||1)/(view.clientHeight||1);
+  let left=x,top=y,width=w,height=h;
+  if(sourceAspect>viewAspect){
+    const visibleWidth=viewAspect/sourceAspect;
+    const cropLeft=(1-visibleWidth)/2;
+    left=(x-cropLeft)/visibleWidth;width=w/visibleWidth;
+  }else if(sourceAspect<viewAspect){
+    const visibleHeight=sourceAspect/viewAspect;
+    const cropTop=(1-visibleHeight)/2;
+    top=(y-cropTop)/visibleHeight;height=h/visibleHeight;
+  }
+  return {left:Math.max(0,Math.min(1,left)),top:Math.max(0,Math.min(1,top)),width:Math.max(0,Math.min(1,width)),height:Math.max(0,Math.min(1,height))};
+}
+
+function paintLiveComposition(item){
+  const overlay=$("ai-compose-overlay"),box=$("ai-compose-box"),target=$("ai-compose-target");
+  if(!item){box.hidden=true;target.hidden=true;composeFocalPoint=null;return;}
+  const viewBox=mapDetectionToView(item);
+  box.hidden=false;target.hidden=false;
+  box.style.left=`${viewBox.left*100}%`;box.style.top=`${viewBox.top*100}%`;
+  box.style.width=`${viewBox.width*100}%`;box.style.height=`${viewBox.height*100}%`;
+  const centerX=viewBox.left+viewBox.width/2,centerY=viewBox.top+viewBox.height/2;
+  target.style.left=`${centerX*100}%`;target.style.top=`${centerY*100}%`;
+  const selected=Boolean(selectedLiveDetection&&selectedLiveDetection===item);
+  $("ai-compose-label").textContent=`${selected?"Sujeto fijado":"Sujeto detectado"} · ${item.class}`;
+  const advice=item.class==="person"
+    ?"Dejá aire hacia la mirada y ubicá los ojos cerca del tercio superior."
+    :"Probá ubicar el centro del sujeto cerca de una intersección de tercios.";
+  $("ai-compose-tip").textContent=advice;
+  composeFocalPoint={x:item.normalized[0]+item.normalized[2]/2,y:item.normalized[1]+item.normalized[3]/2};
+  $("ai-live-state").textContent=selected?`Sujeto seleccionado: ${item.class}`:`Sujeto localizado: ${item.class}`;
+}
+
+async function runLiveComposition(){
+  if(!aiComposeEnabled||aiComposeBusy||!captureCamera.stream)return;
+  const video=$("capture-only-video");
+  if(video.readyState<2||!video.videoWidth)return;
+  aiComposeBusy=true;
+  try{
+    const result=await detectObjectsFromSource(video,{maxDimension:360,maxItems:8,scoreThreshold:.34},status=>{
+      $("ai-compose-label").textContent=status;
+    });
+    if(!aiComposeEnabled)return;
+    liveDetections=result.items;
+    let chosen=null;
+    if(selectedLiveDetection){
+      const previousCenter=selectedLiveDetection.normalized;
+      const px=previousCenter[0]+previousCenter[2]/2,py=previousCenter[1]+previousCenter[3]/2;
+      chosen=liveDetections.filter(item=>item.class===selectedLiveDetection.class).sort((a,b)=>{
+        const da=Math.hypot(a.normalized[0]+a.normalized[2]/2-px,a.normalized[1]+a.normalized[3]/2-py);
+        const db=Math.hypot(b.normalized[0]+b.normalized[2]/2-px,b.normalized[1]+b.normalized[3]/2-py);
+        return da-db;
+      })[0]||null;
+      if(chosen)selectedLiveDetection=chosen;
+      else selectedLiveDetection=null;
+    }
+    if(!chosen)chosen=liveDetections.slice().sort((a,b)=>(b.normalized[2]*b.normalized[3]*b.score)-(a.normalized[2]*a.normalized[3]*a.score))[0]||null;
+    currentLiveDetection=chosen;
+    if(chosen){
+      paintLiveComposition(chosen);
+    }else{
+      paintLiveComposition(null);
+      $("ai-compose-label").textContent="No se detecta un sujeto claro";
+      $("ai-compose-tip").textContent="Probá acercarte o simplificar el fondo. La guía se actualiza cada pocos instantes.";
+      $("ai-live-state").textContent="Buscando un sujeto…";
+    }
+  }catch(error){
+    console.warn("Guía de composición IA no disponible:",error);
+    $("ai-compose-label").textContent="No se pudo iniciar el modelo";
+    $("ai-compose-tip").textContent="Comprobá la conexión inicial y volvé a activar la guía.";
+    $("ai-live-state").textContent="Modelo no disponible";
+    stopAiComposition();
+    toast(error.message||"No se pudo iniciar la guía IA.");
+  }finally{
+    aiComposeBusy=false;
+    if(aiComposeEnabled){
+      window.clearTimeout(aiComposeTimer);
+      aiComposeTimer=window.setTimeout(runLiveComposition,1700);
+    }
+  }
+}
+
+function stopAiComposition(){
+  aiComposeEnabled=false;
+  if(aiComposeTimer){window.clearTimeout(aiComposeTimer);aiComposeTimer=null;}
+  if(holdTimer){window.clearTimeout(holdTimer);holdTimer=null;}
+  $("ai-compose-toggle").setAttribute("aria-pressed","false");
+  $("ai-compose-toggle").classList.remove("active");
+  $("ai-compose-toggle").querySelector("span:last-child").textContent="Guía IA";
+  $("ai-compose-overlay").hidden=true;
+  $("ai-live-tools").hidden=true;
+  $("ai-compose-box").hidden=true;
+  $("ai-compose-target").hidden=true;
+  $("auto-frame-toggle").setAttribute("aria-pressed","false");
+  $("auto-frame-toggle").textContent="Autoencuadre: OFF";
+  autoFrameEnabled=false;
+  liveDetections=[];
+  selectedLiveDetection=null;
+  currentLiveDetection=null;
+  composeFocalPoint=null;
+}
+
+async function startAiComposition(){
+  if(!captureCamera.stream){toast("Primero activá la cámara.");return;}
+  if(aiComposeEnabled){stopAiComposition();toast("Guía de composición desactivada");return;}
+  aiComposeEnabled=true;
+  $("ai-compose-toggle").setAttribute("aria-pressed","true");
+  $("ai-compose-toggle").classList.add("active");
+  $("ai-compose-toggle").querySelector("span:last-child").textContent="IA activa";
+  $("ai-compose-overlay").hidden=false;
+  $("ai-live-tools").hidden=false;
+  $("ai-compose-label").textContent="Preparando la guía inteligente…";
+  $("ai-compose-tip").textContent="El modelo se descarga la primera vez y después analiza el vídeo en el teléfono.";
+  $("ai-live-state").textContent="Cargando modelo local…";
+  runLiveComposition();
+}
+
+function selectLiveSubjectAt(x,y){
+  if(!liveDetections.length){toast("Todavía no hay sujetos detectados para seleccionar.");return;}
+  const viewfinder=$("capture-only-viewfinder"),rect=viewfinder.getBoundingClientRect();
+  const localX=x/rect.width,localY=y/rect.height;
+  const candidates=liveDetections.map(item=>{
+    const mapped=mapDetectionToView(item);
+    const contains=localX>=mapped.left&&localX<=mapped.left+mapped.width&&localY>=mapped.top&&localY<=mapped.top+mapped.height;
+    const distance=Math.hypot(localX-(mapped.left+mapped.width/2),localY-(mapped.top+mapped.height/2));
+    return {item,contains,distance};
+  }).sort((a,b)=>(a.contains===b.contains? a.distance-b.distance : a.contains?-1:1));
+  if(!candidates[0]||(!candidates[0].contains&&candidates[0].distance>.24)){
+    toast("Mantené pulsado sobre el sujeto que querés destacar.");return;
+  }
+  selectedLiveDetection=candidates[0].item;
+  currentLiveDetection=selectedLiveDetection;
+  paintLiveComposition(selectedLiveDetection);
+  toast(`Sujeto seleccionado: ${selectedLiveDetection.class}`);
+}
+
+function setupSubjectLongPress(){
+  const viewfinder=$("capture-only-viewfinder");
+  viewfinder.addEventListener("pointerdown",event=>{
+    if(!aiComposeEnabled||event.target.closest("button"))return;
+    const rect=viewfinder.getBoundingClientRect();
+    holdPoint={x:event.clientX-rect.left,y:event.clientY-rect.top};
+    holdTimer=window.setTimeout(()=>{
+      if(holdPoint){selectLiveSubjectAt(holdPoint.x,holdPoint.y);holdPoint=null;holdTimer=null;}
+    },520);
+  });
+  const cancel=()=>{if(holdTimer){window.clearTimeout(holdTimer);holdTimer=null;}holdPoint=null;};
+  viewfinder.addEventListener("pointerup",cancel);
+  viewfinder.addEventListener("pointercancel",cancel);
+  viewfinder.addEventListener("pointerleave",cancel);
+  viewfinder.addEventListener("contextmenu",event=>{if(aiComposeEnabled)event.preventDefault();});
+}
+
 async function activateCaptureOnlyCamera(){
   try{
     $("capture-only-start").disabled=true;
@@ -215,6 +375,7 @@ async function activateCaptureOnlyCamera(){
       captureOriginalRatio=captureCamera.video.videoWidth/captureCamera.video.videoHeight;
     }
     captureBlob=null;currentBlob=null;captureSaved=false;
+    stopAiComposition();
     if(capturePreviewUrl){URL.revokeObjectURL(capturePreviewUrl);capturePreviewUrl=null;}
     $("capture-only-preview").hidden=true;
     $("capture-only-viewfinder").classList.remove("is-reviewing");
@@ -240,13 +401,24 @@ async function activateCaptureOnlyCamera(){
 }
 
 $("capture-only-start").addEventListener("click",activateCaptureOnlyCamera);
+$("ai-compose-toggle").addEventListener("click",startAiComposition);
+$("auto-frame-toggle").addEventListener("click",()=>{
+  if(!aiComposeEnabled){toast("Activá primero la guía IA para localizar un sujeto.");return;}
+  autoFrameEnabled=!autoFrameEnabled;
+  const button=$("auto-frame-toggle");
+  button.setAttribute("aria-pressed",String(autoFrameEnabled));
+  button.textContent=`Autoencuadre: ${autoFrameEnabled?"ON":"OFF"}`;
+  toast(autoFrameEnabled?(composeFocalPoint?"El disparo priorizará el sujeto detectado.":"El autoencuadre se aplicará cuando se detecte un sujeto."):"Autoencuadre desactivado");
+});
+setupSubjectLongPress();
 
 $("capture-only-shutter").addEventListener("click",async()=>{
   try{
     if(captureCamera.video.videoWidth&&captureCamera.video.videoHeight){
       captureOriginalRatio=captureCamera.video.videoWidth/captureCamera.video.videoHeight;
     }
-    const blob=await captureCamera.capture(captureAspect);
+    const framingPoint=autoFrameEnabled?composeFocalPoint:null;
+    const blob=await captureCamera.capture(captureAspect,framingPoint,framingPoint?1.12:1);
     if(!blob){toast("La cámara todavía no está lista.");return;}
     showImage(blob);
     toast("Fotografía capturada");
@@ -378,6 +550,79 @@ $("file-input").addEventListener("change",event=>{
   event.target.value="";
 });
 
+function renderFilterRecommendations(recommendations){
+  const container=$("filter-recommendations");
+  container.replaceChildren();
+  recommendations.forEach((recommendation,index)=>{
+    const button=document.createElement("button");
+    button.type="button";button.className="filter-recommendation";
+    button.dataset.preset=recommendation.preset;
+    const swatch=document.createElement("span");swatch.className=`filter-look-swatch look-${recommendation.id}`;
+    const header=document.createElement("span");header.className="filter-recommendation-top";
+    const title=document.createElement("strong");title.textContent=recommendation.label;
+    const tag=document.createElement("em");tag.textContent=index===0?"MÁS RECOMENDADO":recommendation.tone;
+    header.append(title,tag);
+    const description=document.createElement("small");description.textContent=recommendation.description;
+    const action=document.createElement("b");action.textContent="Aplicar look →";
+    button.append(swatch,header,description,action);
+    button.addEventListener("click",()=>applyAiLook(recommendation.preset,recommendation.label));
+    container.append(button);
+  });
+}
+
+async function applyAiLook(preset,label){
+  if(!currentBlob){toast("Primero capturá o importá una fotografía.");return;}
+  try{
+    await editor.load(currentBlob);
+    editor.applyPreset(preset);
+    syncControls();
+    $("editor-status").textContent=`LOOK IA · ${label.toUpperCase()}`;
+    switchTab("editor");
+    setEditorTab("looks");
+    toast(`Look ${label} aplicado. Podés afinarlo en el editor.`);
+  }catch(error){console.error(error);toast("No se pudo aplicar el look recomendado.");}
+}
+
+async function cropCurrentPhotoAround(blob, focalPoint, zoom=1.12){
+  const bitmap=await createImageBitmap(blob);
+  try{
+    const crop=getCenteredCrop(bitmap.width,bitmap.height,"original",focalPoint,zoom);
+    const canvas=document.createElement("canvas");
+    canvas.width=crop.width;canvas.height=crop.height;
+    const context=canvas.getContext("2d",{alpha:false});
+    context.drawImage(bitmap,crop.sx,crop.sy,crop.sw,crop.sh,0,0,canvas.width,canvas.height);
+    return await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(new Error("No se pudo preparar el recorte.")),"image/jpeg",.95));
+  }finally{bitmap.close?.();}
+}
+
+async function applyPhotographerProfile(profileKey){
+  if(!currentBlob){toast("Primero capturá o importá una fotografía.");return;}
+  const profile=PHOTOGRAPHER_PROFILES[profileKey];
+  if(!profile)return;
+  try{
+    let source=currentBlob;
+    if(profileKey==="portrait"){
+      try{
+        const detection=await detectObjects(currentBlob);
+        const person=detection.items.filter(item=>item.class==="person").sort((a,b)=>b.score-a.score)[0];
+        if(person){
+          const [x,y,w,h]=person.bbox;
+          source=await cropCurrentPhotoAround(currentBlob,{x:(x+w/2)/detection.width,y:(y+h/2)/detection.height},1.12);
+        }
+      }catch(error){console.warn("El recorte inteligente de retrato no está disponible; se aplicará el look local.",error);}
+    }
+    await editor.load(source);
+    editor.applyPreset(profile.preset);
+    syncControls();
+    $("editor-status").textContent=`FOTÓGRAFO IA · ${profile.label.toUpperCase()}`;
+    switchTab("editor");
+    setEditorTab("looks");
+    toast(`${profile.label}: ${profile.advice}`);
+  }catch(error){console.error(error);toast(error.message||"No se pudo aplicar el perfil fotográfico.");}
+}
+
+document.querySelectorAll("[data-photographer]").forEach(button=>button.addEventListener("click",()=>applyPhotographerProfile(button.dataset.photographer)));
+
 $("analyze-button").addEventListener("click",async()=>{
   if(!currentBlob){toast("Primero tomá o importá una fotografía.");return;}
   const sheet=$("analysis-sheet");
@@ -396,6 +641,7 @@ $("analyze-button").addEventListener("click",async()=>{
       result.scene={key:"unavailable",label:"IA no disponible",icon:"◇",className:"Análisis técnico disponible",confidence:0,note:"No se pudo cargar el modelo neuronal. Las métricas de luz, composición y evaluación siguen disponibles. Con conexión, podés volver a intentarlo.",alternatives:[]};
     }
     renderAnalysis(result);
+    renderFilterRecommendations(getFilterRecommendations(result.scene.key,result));
     history.add(result);
     $("analysis-empty").hidden=true;
     $("analysis-results").hidden=false;

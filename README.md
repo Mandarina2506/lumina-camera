@@ -1,44 +1,58 @@
-# LUMINA Camera Studio · on-device v1.4
+# LUMINA Camera Studio · on-device v1.5
 
-LUMINA es una aplicación web progresiva de cámara y revelado fotográfico. La pantalla principal ahora es una cámara única: captura, proporciones, controles disponibles y acceso contextual al análisis inteligente forman parte del mismo flujo. El editor y la galería siguen siendo herramientas secundarias accesibles desde la barra superior.
+LUMINA v1.5 amplía la cámara unificada con funciones inspiradas en el flujo de DOKA Cam: guía de composición asistida, autoencuadre, filtros recomendados según la escena y perfiles fotográficos de retrato y paisaje. La implementación es propia y prioriza el procesamiento local.
 
-## Novedades de v1.4
+## Novedades de v1.5
 
-### Cámara principal unificada
-- La aplicación abre directamente en la cámara; se eliminó la introducción y la navegación principal anterior.
-- Se eliminó la página independiente «Asistente» y la segunda instancia de cámara. LUMINA utiliza un único flujo de cámara.
-- Interfaz inspirada en la jerarquía de la cámara Motorola: visor dominante, controles rápidos en la zona superior, disparador centrado y accesos secundarios compactos.
-- Accesos superiores para Cámara, Editor y Galería. Editor y Galería tienen un botón para volver a Cámara.
-- La pantalla de captura conserva la cuadrícula, la relación de aspecto y los controles manuales que el navegador permita utilizar.
+### 1. Guía de composición IA en directo
+- Se activa desde el botón **Guía IA** de la propia cámara.
+- Utiliza COCO-SSD Lite MobileNet para detectar objetos en fotogramas de vídeo, sin subirlos.
+- El análisis se realiza de forma espaciada (no en todos los fotogramas) para limitar el uso de CPU/GPU y batería.
+- Dibuja un recuadro y un marcador AR sobre el sujeto detectado.
+- Mantené pulsado un sujeto dentro del visor para fijarlo cuando haya más de un elemento.
+- La guía ofrece una sugerencia de encuadre contextual. Es orientativa, no una garantía de composición artística.
 
-### Asistencia integrada
-- La lectura heurística de iluminación aparece como una franja discreta bajo el visor mientras la cámara está activa.
-- Después de capturar o importar una imagen, aparece la acción «Analizar».
-- El reconocimiento de escena, composición, iluminación, evaluación y detección de objetos se muestran en un panel inferior superpuesto a la cámara; no constituyen una pestaña o modo de cámara independiente.
-- El panel se cierra con el botón de cierre, tocando el fondo o con Escape.
-- La fotografía analizada es la misma imagen capturada o importada en la pantalla principal.
+### 2. Autoencuadre
+- Puede activarse desde el control **Autoencuadre** mientras la Guía IA está activa.
+- Al disparar, utiliza el centro del sujeto detectado para desplazar el recorte final.
+- Aplica un acercamiento digital moderado para que el autoencuadre también tenga efecto cuando la proporción seleccionada coincide con la del sensor.
+- Conserva la relación de aspecto elegida en la cámara.
+- Si no se detecta un sujeto, se utiliza el encuadre central normal.
 
-### Captura y proporciones
-- Relaciones disponibles: Original, 4:3, 16:9, 1:1, 3:2 y 9:16.
-- La selección se aplica al JPEG final mediante recorte centrado.
-- Se puede repetir la toma, analizarla, enviarla al editor, guardarla en la galería o descargarla.
-- Los controles de zoom, compensación de exposición y enfoque solo aparecen cuando el navegador y la cámara los exponen.
+### 3. Filtros recomendados por escena
+- Tras analizar una foto, MobileNetV2 propone una categoría probable.
+- LUMINA combina esa categoría con métricas locales de exposición y luz para sugerir hasta tres looks.
+- Cada sugerencia explica su intención y se puede aplicar directamente al editor.
+- Los looks son ajustes deterministas locales, no modelos generativos.
 
-### Funciones conservadas
-- Clasificación de escenas con MobileNetV2.
-- Análisis clásico de luz, composición, contraste, color y nitidez estimada.
-- Evaluación orientativa y sugerencias de mejora.
-- Detección opcional de objetos con COCO-SSD.
-- Editor no destructivo con exposición, contraste, saturación, temperatura, matiz, sombras, luces, viñeta, enfoque visual, curvas RGB y looks.
-- Galería en IndexedDB e historial local de análisis.
+### 4. Perfiles fotográficos locales
+- **Retrato:** intenta localizar una persona con COCO-SSD, centra el recorte suavemente en ella y aplica el look Retrato.
+- **Paisaje:** aplica un revelado con detalle y color moderado para escenas amplias.
+- Ambos perfiles se pueden afinar después en el editor no destructivo.
+
+### 5. Funciones conservadas
+- Cámara única como pantalla principal.
+- Relaciones de aspecto Original, 4:3, 16:9, 1:1, 3:2 y 9:16.
+- Cuadrícula, zoom, exposición y enfoque cuando el navegador los expone.
+- Análisis de escena, luz, composición, evaluación y detección de objetos.
+- Editor con exposición, contraste, saturación, temperatura, matiz, sombras, luces, viñeta, enfoque visual, curvas RGB y looks.
+- Galería IndexedDB e historial local.
+
+## Qué significa «inspirado en DOKA» y qué no
+
+La página oficial de DOKA describe guía de composición AR, autoencuadre y filtros que se recomiendan según la escena. La ficha de App Store también presenta dos perfiles fotográficos IA (uno de retrato y otro de paisaje), con estilos de composición y retoque. LUMINA implementa funciones equivalentes de flujo con tecnología web y modelos públicos locales, pero **no utiliza el modelo propietario de DOKA, no reproduce su código ni su entrenamiento y no genera un retoque neuronal profesional**. Los perfiles de LUMINA combinan detección, recorte y ajustes predefinidos.
+
+Referencias de producto:
+- https://www.yindoka.com/official/
+- https://apps.apple.com/app/doka-cam/id6751240418
 
 ## Privacidad y funcionamiento sin conexión
 
-Las fotografías se procesan en el navegador. La aplicación no contiene un servicio para subir las fotos a un servidor.
+Las fotografías y los fotogramas se procesan en canvas dentro del navegador. LUMINA no contiene una función para subir fotos a un servidor.
 
-**Primera ejecución de IA:** TensorFlow.js, los modelos y sus pesos se descargan desde repositorios públicos. El service worker intenta guardar los recursos remotos de los hosts configurados. Las inferencias se ejecutan localmente mientras el navegador conserve los modelos en caché. El navegador o Android puede eliminar la caché, por lo que no se garantiza almacenamiento permanente.
+**Primera ejecución de IA:** TensorFlow.js, los archivos de COCO-SSD/MobileNet y sus pesos se descargan desde repositorios públicos. El service worker intenta guardar recursos remotos de los hosts configurados. Las inferencias ocurren localmente mientras el navegador conserve los modelos en caché. Android o el navegador pueden borrar la caché, por lo que no se garantiza almacenamiento permanente.
 
-La cámara requiere permiso de navegador y HTTPS o `localhost`. El análisis neuronal y la detección opcional requieren conexión durante la primera descarga de sus modelos. La lectura básica de iluminación, el recorte, el editor y la galería se procesan en el dispositivo.
+La guía en directo carga COCO-SSD solo cuando el usuario la activa. Los filtros inteligentes se calculan después del análisis de escena. La aplicación puede funcionar con análisis técnico básico aunque los modelos neuronales no estén disponibles.
 
 ## Ejecutar en VS Code
 
@@ -50,7 +64,7 @@ python -m http.server 8000
 
 Después abrí `http://localhost:8000`. También podés utilizar `npx serve .` si Node.js está instalado.
 
-No abras `index.html` mediante doble clic: la cámara, los módulos JavaScript y el service worker requieren HTTPS o un servidor local.
+No abras `index.html` mediante doble clic: la cámara, los módulos JavaScript y el service worker requieren HTTPS o `localhost`.
 
 ## Publicar en GitHub Pages
 
@@ -58,34 +72,34 @@ Si el proyecto ya está conectado al repositorio, ejecutá cada línea por separ
 
 ```bash
 git add .
-git commit -m "Actualizar LUMINA a v1.4: cámara unificada e interfaz Motorola"
+git commit -m "Actualizar LUMINA a v1.5: composición IA y filtros inteligentes"
 git push
 ```
 
-En GitHub, comprobá **Settings → Pages → Deploy from a branch → main → /(root)**. Se cambió el nombre de caché del service worker para que la v1.4 no reutilice la caché de la versión anterior.
+En GitHub, comprobá **Settings → Pages → Deploy from a branch → main → /(root)**. Se actualizó la versión de caché del service worker para que el navegador no reutilice la aplicación v1.4.
 
 ## Pruebas recomendadas en Android
 
-1. Abrí LUMINA. La pantalla inicial debe ser directamente la cámara, sin una página de bienvenida.
-2. Tocá **Abrir cámara** y concedé permiso cuando Android lo solicite.
-3. Cambiá las proporciones desde el control superior y probá Original, 4:3, 16:9, 1:1, 3:2 y 9:16.
-4. Activá o desactivá la cuadrícula.
-5. Abrí Ajustes y comprobá qué controles de zoom, exposición o enfoque expone el navegador.
-6. Tomá una fotografía. Deben aparecer las acciones Repetir, Editar, Analizar, Guardar y Descargar.
-7. Abrí **Analizar**. El panel de resultados debe deslizarse sobre la misma pantalla de cámara, sin navegar a una segunda cámara.
-8. Cerrá el panel con la X, tocando fuera o con Escape.
-9. Guardá la fotografía y comprobá que aparece en Galería.
-10. Abrí Editor y regresá con **Cámara** en la barra superior.
-11. Abrí Galería y regresá con **Cámara**.
-12. Al salir de Cámara hacia Editor o Galería, el flujo de vídeo debe detenerse.
+1. Abrí la cámara y concedé permiso.
+2. Activá **Guía IA**. En el primer uso, permití la descarga del motor local.
+3. Apuntá a una persona u objeto común y esperá la detección del recuadro.
+4. Con varios elementos, mantené pulsado sobre el sujeto principal para seleccionarlo.
+5. Activá **Autoencuadre** y tomá una foto. Comprobá que el archivo se guarda con la proporción elegida y el sujeto más cerca del centro.
+6. Tomá otra foto y seleccioná **Analizar**.
+7. Abrí **Estilo IA** y aplicá una de las recomendaciones.
+8. Probá los perfiles **Retrato** y **Paisaje**. Retrato intentará recortar alrededor de una persona detectada.
+9. Afiná los resultados en Editor y guardalos en Galería.
+10. Cerrá y volvé a abrir la aplicación para comprobar persistencia.
 
 ## Limitaciones conocidas
 
-- La apariencia y los controles manuales disponibles dependen del navegador y el dispositivo. La aplicación web no puede garantizar acceso a todos los controles nativos de Motorola.
-- El recorte de aspecto es centrado; no incluye todavía un marco de recorte que se pueda mover con el dedo.
-- La lectura en directo estima iluminación mediante muestreo de píxeles; no identifica sujetos ni reemplaza un fotómetro.
-- MobileNetV2 devuelve etiquetas probables, no una comprensión completa de la escena.
-- COCO-SSD reconoce un conjunto limitado de categorías y puede omitir objetos pequeños u ocultos.
+- La cámara web no expone todos los controles nativos de Motorola. La disponibilidad depende del navegador, el sistema y el controlador de cámara.
+- La detección de objetos está limitada a las clases de COCO-SSD y puede confundirse u omitir sujetos.
+- El análisis de vídeo se ejecuta de forma espaciada y puede causar consumo adicional de batería/calor en teléfonos menos potentes. Se puede apagar cuando no se necesita.
+- El autoencuadre desplaza y recorta la imagen; no cambia físicamente la lente ni la perspectiva óptica.
+- Los looks son ajustes locales predefinidos basados en señales de escena; no son filtros neuronales exclusivos ni retoque generativo.
+- Los perfiles Retrato/Paisaje no equivalen a un fotógrafo humano ni a un modelo especializado entrenado con fotografías profesionales.
+- El navegador puede eliminar la caché de modelos y pedir una descarga nueva.
 - La galería almacena las fotos dentro de LUMINA, no directamente en la aplicación Galería de Android. Usá **Descargar** para exportar el archivo.
 
 ## Tecnologías

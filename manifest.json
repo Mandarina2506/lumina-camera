@@ -1,7 +1,7 @@
 {
   "name": "LUMINA Camera Studio",
   "short_name": "LUMINA",
-  "description": "Estudio fotográfico privado con captura, relaciones de aspecto y análisis local.",
+  "description": "Cámara fotográfica con composición asistida, filtros recomendados y revelado local.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

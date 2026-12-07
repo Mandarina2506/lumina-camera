@@ -1,5 +1,5 @@
-// Detector COCO-SSD opcional. El modelo y la inferencia se ejecutan en el navegador;
-// la imagen se transforma en un canvas local y nunca se envía a un servidor.
+// Detector COCO-SSD opcional. El runtime y el modelo se ejecutan en el navegador.
+// Las imágenes y los fotogramas de vídeo se analizan en canvas local y no se suben.
 const TFJS_URL = "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js";
 const COCO_SSD_URL = "https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js";
 let modelPromise = null;
@@ -52,25 +52,55 @@ async function getModel(onStatus) {
   return modelPromise;
 }
 
-export async function detectObjects(blob, onStatus = () => {}) {
-  const model = await getModel(onStatus);
-  onStatus("Buscando sujetos y objetos…");
-  const bitmap = await createImageBitmap(blob);
-  const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height));
+async function detectOnDrawable(source, {
+  maxDimension = 640,
+  maxItems = 12,
+  scoreThreshold = 0.35
+} = {}, onStatus = () => {}) {
+  const sourceWidth = source.videoWidth || source.naturalWidth || source.width;
+  const sourceHeight = source.videoHeight || source.naturalHeight || source.height;
+  if (!sourceWidth || !sourceHeight) throw new Error("La imagen o el vídeo todavía no está listo.");
+
+  const scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight));
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  const context = canvas.getContext("2d");
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close?.();
-  const predictions = await model.detect(canvas, 12, 0.35);
+  canvas.width = Math.max(1, Math.round(sourceWidth * scale));
+  canvas.height = Math.max(1, Math.round(sourceHeight * scale));
+  const context = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
+  if (!context) throw new Error("No se pudo preparar el fotograma para analizarlo.");
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+  const model = await getModel(onStatus);
+  const predictions = await model.detect(canvas, maxItems, scoreThreshold);
   return {
     width: canvas.width,
     height: canvas.height,
-    items: predictions.map(item => ({
-      class: item.class,
-      score: item.score,
-      bbox: item.bbox.map(value => Math.round(value))
-    }))
+    sourceWidth,
+    sourceHeight,
+    items: predictions.map(item => {
+      const [x, y, width, height] = item.bbox;
+      return {
+        class: item.class,
+        score: item.score,
+        bbox: [Math.round(x), Math.round(y), Math.round(width), Math.round(height)],
+        normalized: [x / canvas.width, y / canvas.height, width / canvas.width, height / canvas.height]
+      };
+    })
   };
+}
+
+// Detección en tiempo real sobre un <video>. Debe llamarse de forma espaciada,
+// no en cada fotograma, para no saturar CPU/GPU ni calentar el teléfono.
+export async function detectObjectsFromSource(source, options = {}, onStatus = () => {}) {
+  onStatus("Analizando el encuadre localmente…");
+  return detectOnDrawable(source, { maxDimension: 420, maxItems: 8, scoreThreshold: 0.32, ...options }, onStatus);
+}
+
+export async function detectObjects(blob, onStatus = () => {}) {
+  const bitmap = await createImageBitmap(blob);
+  try {
+    onStatus("Buscando sujetos y objetos…");
+    return await detectOnDrawable(bitmap, { maxDimension: 640, maxItems: 12, scoreThreshold: 0.35 }, onStatus);
+  } finally {
+    bitmap.close?.();
+  }
 }

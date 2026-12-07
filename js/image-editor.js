@@ -24,7 +24,11 @@ export class PhotoEditor{
       warm:{brightness:103,contrast:105,saturation:112,warmth:18,tint:3,shadows:8,highlights:-8,vignette:10,sharpness:10},
       cinema:{brightness:96,contrast:119,saturation:86,warmth:7,tint:0,shadows:-12,highlights:-18,vignette:25,sharpness:12},
       mono:{brightness:100,contrast:112,saturation:0,warmth:0,tint:0,shadows:0,highlights:-5,vignette:12,sharpness:12},
-      soft:{brightness:106,contrast:88,saturation:92,warmth:8,tint:2,shadows:18,highlights:-12,vignette:0,sharpness:0}
+      soft:{brightness:106,contrast:88,saturation:92,warmth:8,tint:2,shadows:18,highlights:-12,vignette:0,sharpness:0},
+      portrait:{brightness:104,contrast:96,saturation:96,warmth:5,tint:2,shadows:16,highlights:-14,vignette:4,sharpness:5},
+      landscape:{brightness:102,contrast:110,saturation:108,warmth:2,tint:0,shadows:8,highlights:-12,vignette:8,sharpness:16},
+      food:{brightness:103,contrast:105,saturation:116,warmth:9,tint:1,shadows:8,highlights:-8,vignette:0,sharpness:12},
+      urban:{brightness:99,contrast:118,saturation:88,warmth:-2,tint:0,shadows:-7,highlights:-13,vignette:8,sharpness:16}
     };
     this.curveCanvas=document.getElementById("tone-curve");this.curveChannel=document.getElementById("curve-channel");
     this.activeCurvePoint=null;this.renderFrame=null;
