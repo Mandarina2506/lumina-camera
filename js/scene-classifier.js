@@ -39,7 +39,7 @@ const CATEGORY_RULES=[
   {key:"architecture",label:"Arquitectura",icon:"▥",pattern:/church|mosque|temple|castle|palace|monastery|dome|bell cote|skyscraper|building|library|theater|cinema|bridge|fountain|lighthouse|boathouse|barn|tower|greenhouse|prison|dock|pier|patio|streetcar|thatch|tile roof|minaret|vault/},
   {key:"food",label:"Comida",icon:"◌",pattern:/pizza|cheeseburger|hamburger|hotdog|hot dog|burrito|guacamole|ice cream|espresso|coffee|plate|bowl|potpie|spaghetti|carbonara|meat loaf|sushi|bagel|pretzel|banana|orange|lemon|pineapple|strawberry|pomegranate|cucumber|bell pepper|broccoli|cauliflower|cabbage|zucchini|mushroom|trifle|chocolate sauce|cake|cupcake|waffle|pancake|sandwich|menu|dining table|burrito|head cabbage|granny smith/},
   {key:"pets",label:"Mascotas y animales",icon:"♧",pattern:/dog|cat|puppy|kitten|retriever|terrier|spaniel|poodle|shepherd|husky|bulldog|beagle|chihuahua|collie|boxer|doberman|mastiff|pug|corgi|tabby|siamese|persian cat|egyptian cat|tiger cat|lynx|fox|rabbit|hamster|guinea pig|parrot|cockatoo|goldfish|turtle|tortoise|labrador|rottweiler|shih.tzu|pomeranian|weasel|ferret|bird|macaw|zebra|elephant|lion|tiger|bear|monkey|squirrel|wolf|deer|horse/},
-  {key:"portrait",label:"Retrato",icon:"◉",pattern:/bride|groom|person|face|head|boy|girl|man|woman|people|swimmer|scuba diver|athlete|ballplayer|baseball player|football player|soccer player|ski mask|military uniform|academic gown|suit|beekeeper|barber|hairdresser|wig|abaya|chain mail|lab coat|jersey|sweatshirt|person|human/}
+  {key:"portrait",label:"Retrato",icon:"◉",pattern:/bride|groom|person|boy|girl|man|woman|people|swimmer|scuba diver|athlete|ballplayer|baseball player|football player|soccer player|ski mask|military uniform|academic gown|suit|beekeeper|barber|hairdresser|abaya|chain mail|lab coat|jersey|sweatshirt|human/}
 ];
 function classifyCategory(className){
   const name=String(className||"").toLowerCase();
@@ -51,7 +51,7 @@ export async function classifyScene(blob,onStatus=()=>{}){
   onStatus("Reconociendo elementos de la imagen…");
   const bitmap=await createImageBitmap(blob);
   const canvas=document.createElement("canvas");
-  const scale=Math.min(1,640/Math.max(bitmap.width,bitmap.height));
+  const scale=Math.min(1,480/Math.max(bitmap.width,bitmap.height));
   canvas.width=Math.max(1,Math.round(bitmap.width*scale));
   canvas.height=Math.max(1,Math.round(bitmap.height*scale));
   canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
@@ -60,7 +60,7 @@ export async function classifyScene(blob,onStatus=()=>{}){
   const categorized=predictions.map(item=>({...item,category:classifyCategory(item.className)})).filter(item=>item.category);
   const best=categorized.sort((a,b)=>b.probability-a.probability)[0];
   const top=predictions[0];
-  if(!best||best.probability<.08){
+  if(!best||best.probability<.12){
     return {key:"general",label:"Escena no concluyente",icon:"◇",className:top?.className||"Sin etiqueta",confidence:top?.probability||0,note:"El modelo encontró elementos, pero no hay evidencia suficiente para asignar una de las cinco escenas." ,alternatives:predictions};
   }
   const notes={
