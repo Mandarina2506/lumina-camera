@@ -1,9 +1,10 @@
-const CACHE="lumina-shell-v1-6";
+const CACHE="lumina-shell-v1-7";
 const REMOTE_ASSET_HOSTS=new Set(["cdn.jsdelivr.net","storage.googleapis.com","tfhub.dev"]);
 const CORE=[
   "./","./index.html","./css/styles.css","./js/app.js","./js/camera.js",
   "./js/photo-analysis.js","./js/scene-classifier.js","./js/analysis-history.js",
-  "./js/image-editor.js","./js/gallery.js","./js/object-detection.js","./js/ai-photography.js","./manifest.json"
+  "./js/image-editor.js","./js/gallery.js","./js/object-detection.js","./js/ai-photography.js",
+  "./js/portrait-studio.js","./manifest.json"
 ];
 self.addEventListener("install",event=>event.waitUntil(
   caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())
@@ -21,8 +22,8 @@ self.addEventListener("fetch",event=>{
     })));
     return;
   }
-  // Se almacenan los archivos públicos del runtime y el modelo. Las imágenes del usuario
-  // nunca se envían: la inferencia recibe el canvas local en el navegador.
+  // Se guardan archivos públicos de runtime/modelos cuando CORS y el navegador lo permiten.
+  // Las fotografías del usuario nunca se suben: los modelos reciben imágenes locales en memoria.
   if(REMOTE_ASSET_HOSTS.has(url.hostname)){
     event.respondWith(caches.open(CACHE).then(async cache=>{
       const cached=await cache.match(event.request);

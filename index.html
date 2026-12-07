@@ -8,7 +8,7 @@
 <meta content="LUMINA, cámara y estudio fotográfico privado con análisis y revelado local." name="description"/>
 <link href="./manifest.json" rel="manifest"/>
 <link href="./css/styles.css" rel="stylesheet"/>
-<title>LUMINA · Camera Studio v1.6</title>
+<title>LUMINA · Camera Studio v1.7</title>
 </head>
 <body>
 <div class="app-shell">
@@ -78,8 +78,18 @@
 <p class="ratio-help">La proporción se aplica a la fotografía guardada mediante un recorte centrado.</p>
 </section>
 <details class="device-controls camera-settings-panel" id="device-controls">
-<summary>Controles manuales <span>Disponibles según el teléfono</span></summary>
+<summary>Calidad y controles de cámara <span>Resolución y ajustes compatibles</span></summary>
 <div class="device-controls-grid">
+<div class="device-select quality-select" id="capture-quality-wrap">
+<label for="capture-quality">Calidad de fotografía</label>
+<select id="capture-quality">
+<option value="economy">Ahorro · 720p</option>
+<option value="standard">Estándar · 1080p</option>
+<option selected="" value="high">Alta · hasta 4000 px</option>
+<option value="maximum">Máxima · hasta 6000 px</option>
+</select>
+<small class="quality-note" id="capture-quality-note">La resolución final depende de lo que permita la cámara.</small>
+</div>
 <div class="device-range" hidden="" id="capture-zoom-wrap"><div><label for="capture-zoom">Zoom</label><output id="capture-zoom-output">1×</output></div><input id="capture-zoom" max="1" min="1" step="0.1" type="range" value="1"/></div>
 <div class="device-range" hidden="" id="capture-exposure-wrap"><div><label for="capture-exposure">Exposición</label><output id="capture-exposure-output">0</output></div><input id="capture-exposure" max="0" min="0" step="0.1" type="range" value="0"/></div>
 <div class="device-select" hidden="" id="capture-focus-wrap"><label for="capture-focus">Enfoque</label><select id="capture-focus"></select></div>
@@ -134,6 +144,7 @@
 <button class="editor-tab" data-editor-tab="detail" type="button">Detalle</button>
 <button class="editor-tab" data-editor-tab="curves" type="button">Curvas</button>
 <button class="editor-tab" data-editor-tab="looks" type="button">Looks</button>
+<button class="editor-tab" data-editor-tab="portrait" type="button">Retrato</button>
 </nav>
 <section class="editor-tab-panel active" data-editor-pane="light" id="editor-light">
 <div class="editor-section-title"><strong>Exposición y contraste</strong><span>LUZ</span></div>
@@ -179,6 +190,21 @@
 <button class="preset" data-preset="mono" type="button"><span class="preset-swatch mono"></span><span>Monocromo</span></button>
 <button class="preset" data-preset="soft" type="button"><span class="preset-swatch soft"></span><span>Suave</span></button>
 </div>
+</section>
+<section class="editor-tab-panel portrait-editor-panel" data-editor-pane="portrait" hidden="" id="editor-portrait">
+<div class="editor-section-title"><strong>Retrato inteligente</strong><span>IA LOCAL</span></div>
+<p class="control-hint">Detectá rostros y separá a la persona del fondo para crear un desenfoque tipo retrato. El resultado depende de la luz, la distancia y la separación entre sujeto y fondo.</p>
+<div class="portrait-tool-card">
+<div class="portrait-detection-status" id="portrait-detection-status" aria-live="polite">Todavía no se analizó esta fotografía.</div>
+<div class="portrait-face-summary"><strong id="portrait-face-count">—</strong><span>rostros detectados</span></div>
+<button class="button secondary" id="portrait-analyze-button" type="button">Detectar rostro y fondo</button>
+</div>
+<div class="control portrait-blur-control">
+<div><label for="portrait-blur-amount">Desenfoque del fondo</label><output id="portrait-blur-output">10 / 20</output></div>
+<input id="portrait-blur-amount" type="range" min="1" max="20" step="1" value="10" disabled=""/>
+</div>
+<button class="button primary" id="portrait-apply-blur" type="button" disabled="">Aplicar desenfoque</button>
+<p class="tiny-note">El efecto se procesa en el dispositivo. No es un desenfoque óptico: es una separación por IA y puede dejar bordes imperfectos, sobre todo con cabello, objetos transparentes o fondos complejos.</p>
 </section>
 </section>
 </div>
@@ -313,7 +339,7 @@
 </details></div>
 </div>
 </section></main>
-<footer><span>LUMINA v1.6</span><span>LOCAL FIRST · TUS FOTOS PERMANECEN EN TU DISPOSITIVO</span></footer>
+<footer><span>LUMINA v1.7</span><span>LOCAL FIRST · TUS FOTOS PERMANECEN EN TU DISPOSITIVO</span></footer>
 </div>
 <div aria-live="polite" class="toast" id="toast" role="status"></div>
 <script src="./js/app.js" type="module"></script>

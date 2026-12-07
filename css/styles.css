@@ -533,3 +533,35 @@ footer{color:#77818a;border-color:#ffffff12}
   .editor-actions{flex-wrap:wrap}
   .editor-actions #save-photo{flex:1}
 }
+
+/* LUMINA v1.7 · calidad de captura y herramientas de retrato local */
+.quality-select{grid-column:1/-1;padding:11px 12px;border:1px solid #ffffff12;border-radius:10px;background:#ffffff05}
+.quality-select label{font-size:10px;font-weight:700;color:#f0f2f4}
+.quality-select select{width:100%;min-height:38px;font-size:10px}
+.quality-note{font-size:8px;line-height:1.45;color:#aab2ba}
+.portrait-editor-panel{display:flex;flex-direction:column;gap:14px}
+.portrait-editor-panel .control-hint{margin-top:0}
+.portrait-tool-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:14px;border:1px solid #ffffff16;border-radius:12px;background:linear-gradient(145deg,#1b2229,#121619)}
+.portrait-detection-status{grid-column:1/-1;min-height:32px;font-size:9px;line-height:1.5;color:#cbd1d6}
+.portrait-face-summary{display:flex;flex-direction:column;gap:2px}
+.portrait-face-summary strong{font-size:23px;line-height:1;color:#f0d4b0;font-variant-numeric:tabular-nums}
+.portrait-face-summary span{font-size:8px;color:#98a2ab}
+.portrait-tool-card .button{font-size:9px;min-height:37px;padding:8px 12px}
+.portrait-blur-control{padding:13px;border:1px solid #ffffff12;border-radius:10px;background:#ffffff05}
+.portrait-blur-control>div{font-size:10px}
+.portrait-blur-control output{color:#f0d4b0;font-variant-numeric:tabular-nums}
+.portrait-editor-panel>.button{min-height:42px}
+.portrait-editor-panel .tiny-note{font-size:8px;line-height:1.55;color:#929ca5;margin:0}
+@media(max-width:600px){
+  .quality-select{padding:9px 10px}
+  .quality-select label{font-size:9px}
+  .quality-select select{min-height:36px;font-size:9px}
+  .quality-note{font-size:7px}
+  .portrait-tool-card{padding:11px;gap:8px}
+  .portrait-tool-card .button{font-size:8px;padding:7px 9px}
+  .portrait-detection-status{font-size:8px}
+  .portrait-face-summary strong{font-size:21px}
+  .portrait-blur-control{padding:11px}
+}
+/* Keep the portrait tools spaced as a compact vertical workspace when its tab is active. */
+.editor-tab-panel.portrait-editor-panel.active{display:flex}
