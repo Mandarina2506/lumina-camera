@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101319">
+  <meta name="description" content="LUMINA, estudio fotográfico privado con análisis local en el dispositivo.">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./css/styles.css">
+  <title>LUMINA · Camera Studio</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="LUMINA inicio"><span class="brand-mark">L</span><span>LUMINA<small>CAMERA STUDIO</small></span></a>
+      <div class="privacy-pill"><i></i> PROCESAMIENTO LOCAL</div>
+    </header>
+
+    <main>
+      <section class="intro">
+        <div>
+          <p class="eyebrow">TU ESTUDIO FOTOGRÁFICO</p>
+          <h1>Capturá con <em>intención.</em></h1>
+          <p class="subheading">Analizá la luz, revisá la composición y editá tus fotos sin subirlas a ningún servidor.</p>
+        </div>
+      </section>
+
+      <nav class="tabs" aria-label="Secciones">
+        <button class="tab active" data-tab="camera">Cámara</button>
+        <button class="tab" data-tab="editor">Editor</button>
+        <button class="tab" data-tab="gallery">Galería <span id="gallery-count">0</span></button>
+      </nav>
+
+      <section id="camera-panel" class="panel active">
+        <div class="workspace">
+          <div class="camera-card">
+            <div class="viewfinder" id="viewfinder">
+              <video id="camera-video" autoplay playsinline muted></video>
+              <canvas id="capture-canvas" hidden></canvas>
+              <img id="preview-image" alt="Vista previa de la fotografía" hidden>
+              <div class="viewfinder-overlay">
+                <div class="focus-corners"></div>
+                <div class="grid-lines"><span></span><span></span></div>
+                <div class="viewfinder-label" id="camera-status">CÁMARA INACTIVA</div>
+              </div>
+              <div class="empty-camera" id="camera-placeholder">
+                <div class="camera-glyph">◉</div>
+                <strong>Tu próxima fotografía empieza acá.</strong>
+                <span>Activá la cámara o elegí una imagen.</span>
+              </div>
+            </div>
+            <div class="camera-controls">
+              <button class="button secondary" id="start-camera">Activar cámara</button>
+              <button class="button primary shutter" id="take-photo" disabled aria-label="Tomar fotografía"><span></span></button>
+              <label class="button secondary upload-button">Importar foto<input id="file-input" type="file" accept="image/*" hidden></label>
+            </div>
+            <div class="camera-footnote">La cámara requiere HTTPS o localhost y permiso del navegador.</div>
+          </div>
+
+          <aside class="analysis-card">
+            <div class="card-heading">
+              <div><p class="eyebrow">ASISTENTE LUMINA</p><h2>Lectura de escena</h2></div>
+              <span class="live-dot"></span>
+            </div>
+            <p class="muted small">Análisis heurístico local. No se envían imágenes a internet.</p>
+            <div id="analysis-empty" class="analysis-empty">
+              <span class="sparkle">✳</span>
+              <strong>Esperando una imagen</strong>
+              <span>Tomá una foto o importá una para recibir sugerencias.</span>
+            </div>
+            <div id="analysis-results" hidden>
+              <div class="score-row"><span>Exposición estimada</span><strong id="exposure-score">—</strong></div>
+              <div class="meter"><span id="exposure-meter"></span></div>
+              <div class="metric-grid">
+                <div class="metric"><span>Brillo</span><strong id="brightness-value">—</strong></div>
+                <div class="metric"><span>Contraste</span><strong id="contrast-value">—</strong></div>
+                <div class="metric"><span>Saturación</span><strong id="saturation-value">—</strong></div>
+                <div class="metric"><span>Nitidez*</span><strong id="sharpness-value">—</strong></div>
+              </div>
+              <div class="suggestion-box"><span class="suggestion-icon">✦</span><div><strong>Recomendación</strong><p id="recommendation">—</p></div></div>
+              <p class="disclaimer">*La nitidez es una estimación basada en bordes; puede variar según textura y resolución.</p>
+            </div>
+            <button class="button outline full" id="analyze-button" disabled>Analizar fotografía</button>
+          </aside>
+        </div>
+      </section>
+
+      <section id="editor-panel" class="panel">
+        <div class="editor-layout">
+          <div class="editor-preview card">
+            <div class="editor-image-wrap" id="editor-empty">
+              <div class="camera-glyph">✧</div><strong>Elegí una foto para empezar a editar.</strong>
+              <button class="button secondary" id="editor-import">Importar fotografía</button>
+            </div>
+            <img id="editor-image" alt="Imagen en edición" hidden>
+            <div class="editor-actions"><button class="button secondary" id="reset-edit">Restablecer</button><button class="button primary" id="save-photo" disabled>Guardar en galería</button></div>
+          </div>
+          <div class="editor-controls card">
+            <p class="eyebrow">AJUSTES MANUALES</p><h2>Revelado</h2>
+            <div class="control"><div><label for="brightness">Brillo</label><output id="brightness-output">100%</output></div><input id="brightness" type="range" min="50" max="150" value="100"></div>
+            <div class="control"><div><label for="contrast">Contraste</label><output id="contrast-output">100%</output></div><input id="contrast" type="range" min="50" max="160" value="100"></div>
+            <div class="control"><div><label for="saturation">Saturación</label><output id="saturation-output">100%</output></div><input id="saturation" type="range" min="0" max="180" value="100"></div>
+            <div class="control"><div><label for="warmth">Temperatura</label><output id="warmth-output">0</output></div><input id="warmth" type="range" min="-40" max="40" value="0"></div>
+            <div class="control"><div><label for="sharpness">Enfoque visual</label><output id="sharpness-output">0</output></div><input id="sharpness" type="range" min="0" max="100" value="0"></div>
+            <p class="disclaimer">Los ajustes se aplican a la exportación. El original no se sobrescribe.</p>
+          </div>
+        </div>
+        <div class="presets card"><div><p class="eyebrow">PUNTO DE PARTIDA</p><h2>Looks rápidos</h2></div>
+          <div class="preset-list">
+            <button class="preset" data-preset="natural"><span class="preset-swatch natural"></span>Natural</button>
+            <button class="preset" data-preset="warm"><span class="preset-swatch warm"></span>Cálido</button>
+            <button class="preset" data-preset="cinema"><span class="preset-swatch cinema"></span>Cinemático</button>
+            <button class="preset" data-preset="mono"><span class="preset-swatch mono"></span>Monocromo</button>
+            <button class="preset" data-preset="soft"><span class="preset-swatch soft"></span>Suave</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="gallery-panel" class="panel">
+        <div class="gallery-heading"><div><p class="eyebrow">TU ARCHIVO PRIVADO</p><h2>Galería</h2><p class="muted">Las fotos guardadas permanecen en el almacenamiento de este navegador.</p></div><button class="button outline" id="clear-gallery">Vaciar galería</button></div>
+        <div id="gallery-grid" class="gallery-grid"></div>
+        <div id="gallery-empty" class="analysis-empty"><span class="sparkle">▧</span><strong>Tu galería está vacía</strong><span>Guardá una edición para verla acá.</span></div>
+      </section>
+    </main>
+    <footer><span>LUMINA v1.0</span><span>LOCAL FIRST · SIN CUENTAS · SIN API</span></footer>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "LUMINA Camera Studio",
+  "short_name": "LUMINA",
+  "description": "Estudio fotográfico privado con análisis local.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101319",
+  "theme_color": "#101319",
+  "orientation": "portrait",
+  "icons": []
+}
