@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101319">
-  <meta name="description" content="LUMINA, estudio fotográfico privado con análisis local en el dispositivo.">
+  <meta name="description" content="LUMINA, estudio fotográfico privado con reconocimiento y análisis local en el dispositivo.">
   <link rel="manifest" href="./manifest.json">
   <link rel="stylesheet" href="./css/styles.css">
   <title>LUMINA · Camera Studio</title>
@@ -21,7 +21,7 @@
         <div>
           <p class="eyebrow">TU ESTUDIO FOTOGRÁFICO</p>
           <h1>Capturá con <em>intención.</em></h1>
-          <p class="subheading">Analizá la luz, revisá la composición y editá tus fotos sin subirlas a ningún servidor.</p>
+          <p class="subheading">Reconocé escenas, evaluá la luz y la composición, y revelá tus fotografías sin subirlas a ningún servidor.</p>
         </div>
       </section>
 
@@ -62,25 +62,60 @@
               <div><p class="eyebrow">ASISTENTE LUMINA</p><h2>Lectura de escena</h2></div>
               <span class="live-dot"></span>
             </div>
-            <p class="muted small">Análisis heurístico local. No se envían imágenes a internet.</p>
+            <p class="muted small">Las imágenes se procesan en este dispositivo. El modelo neuronal se descarga una vez y queda sujeto a la caché del navegador.</p>
             <div id="analysis-empty" class="analysis-empty">
               <span class="sparkle">✳</span>
               <strong>Esperando una imagen</strong>
               <span>Tomá una foto o importá una para recibir sugerencias.</span>
             </div>
             <div id="analysis-results" hidden>
+              <section class="scene-box">
+                <div class="section-kicker">RECONOCIMIENTO CON IA</div>
+                <div class="scene-main"><span class="scene-icon" id="scene-icon">◇</span><div><strong id="scene-category">Escena sin clasificar</strong><p id="scene-label">El modelo todavía no realizó una predicción.</p></div></div>
+                <div class="scene-confidence"><span>Confianza del modelo</span><strong id="scene-confidence">—</strong></div>
+                <div class="scene-meter"><span id="scene-meter"></span></div>
+                <p class="tiny-note" id="scene-note">MobileNetV2 · clasificación local de imágenes</p>
+              </section>
+
+              <div class="section-kicker section-space">LECTURA TÉCNICA</div>
               <div class="score-row"><span>Exposición estimada</span><strong id="exposure-score">—</strong></div>
               <div class="meter"><span id="exposure-meter"></span></div>
               <div class="metric-grid">
-                <div class="metric"><span>Brillo</span><strong id="brightness-value">—</strong></div>
+                <div class="metric"><span>Brillo medio</span><strong id="brightness-value">—</strong></div>
                 <div class="metric"><span>Contraste</span><strong id="contrast-value">—</strong></div>
                 <div class="metric"><span>Saturación</span><strong id="saturation-value">—</strong></div>
                 <div class="metric"><span>Nitidez*</span><strong id="sharpness-value">—</strong></div>
               </div>
-              <div class="suggestion-box"><span class="suggestion-icon">✦</span><div><strong>Recomendación</strong><p id="recommendation">—</p></div></div>
-              <p class="disclaimer">*La nitidez es una estimación basada en bordes; puede variar según textura y resolución.</p>
+
+              <div class="insight-card">
+                <div class="insight-title"><span>01</span><strong>Composición</strong></div>
+                <p id="composition-advice">—</p>
+                <div class="inline-meta"><span>Centro visual estimado</span><strong id="composition-position">—</strong></div>
+              </div>
+              <div class="insight-card">
+                <div class="insight-title"><span>02</span><strong>Iluminación</strong></div>
+                <p id="lighting-advice">—</p>
+                <div class="inline-meta"><span>Sombras / altas luces</span><strong id="lighting-clipping">—</strong></div>
+              </div>
+
+              <section class="evaluation-box">
+                <div class="evaluation-top"><div><div class="section-kicker">EVALUACIÓN ORIENTATIVA</div><strong>Resultado fotográfico</strong></div><div class="overall-score"><strong id="overall-score">—</strong><span>/ 100</span></div></div>
+                <p id="evaluation-summary">—</p>
+                <div class="evaluation-bars">
+                  <div><span>Composición</span><b id="composition-score">—</b><i><span id="composition-bar"></span></i></div>
+                  <div><span>Iluminación</span><b id="lighting-score">—</b><i><span id="lighting-bar"></span></i></div>
+                  <div><span>Nitidez</span><b id="sharpness-score">—</b><i><span id="sharpness-bar"></span></i></div>
+                  <div><span>Color</span><b id="color-score">—</b><i><span id="color-bar"></span></i></div>
+                </div>
+              </section>
+              <div class="suggestion-box"><span class="suggestion-icon">✦</span><div><strong>Prioridad de mejora</strong><p id="recommendation">—</p></div></div>
+              <p class="disclaimer">*La nitidez, el centro visual y la puntuación son estimaciones orientativas. No sustituyen una evaluación fotográfica humana.</p>
             </div>
             <button class="button outline full" id="analyze-button" disabled>Analizar fotografía</button>
+            <div class="history-block">
+              <div class="history-heading"><div><div class="section-kicker">REGISTRO LOCAL</div><strong>Análisis recientes</strong></div><button id="clear-history" class="text-button" type="button">Borrar</button></div>
+              <div id="analysis-history" class="analysis-history"><span class="history-empty">Todavía no hay análisis guardados.</span></div>
+            </div>
           </aside>
         </div>
       </section>
@@ -92,19 +127,32 @@
               <div class="camera-glyph">✧</div><strong>Elegí una foto para empezar a editar.</strong>
               <button class="button secondary" id="editor-import">Importar fotografía</button>
             </div>
-            <img id="editor-image" alt="Imagen en edición" hidden>
+            <canvas id="editor-image" aria-label="Vista previa de la fotografía editada" hidden></canvas>
             <div class="editor-actions"><button class="button secondary" id="reset-edit">Restablecer</button><button class="button primary" id="save-photo" disabled>Guardar en galería</button></div>
           </div>
           <div class="editor-controls card">
-            <p class="eyebrow">AJUSTES MANUALES</p><h2>Revelado</h2>
-            <div class="control"><div><label for="brightness">Brillo</label><output id="brightness-output">100%</output></div><input id="brightness" type="range" min="50" max="150" value="100"></div>
+            <p class="eyebrow">REVELADO FOTOGRÁFICO</p><h2>Ajustes básicos</h2>
+            <div class="control"><div><label for="brightness">Exposición / brillo</label><output id="brightness-output">100%</output></div><input id="brightness" type="range" min="50" max="150" value="100"></div>
             <div class="control"><div><label for="contrast">Contraste</label><output id="contrast-output">100%</output></div><input id="contrast" type="range" min="50" max="160" value="100"></div>
             <div class="control"><div><label for="saturation">Saturación</label><output id="saturation-output">100%</output></div><input id="saturation" type="range" min="0" max="180" value="100"></div>
             <div class="control"><div><label for="warmth">Temperatura</label><output id="warmth-output">0</output></div><input id="warmth" type="range" min="-40" max="40" value="0"></div>
+            <div class="control"><div><label for="tint">Matiz verde / magenta</label><output id="tint-output">0</output></div><input id="tint" type="range" min="-40" max="40" value="0"></div>
+            <div class="advanced-divider"></div>
+            <p class="eyebrow">RANGO TONAL</p>
+            <div class="control"><div><label for="shadows">Sombras</label><output id="shadows-output">0</output></div><input id="shadows" type="range" min="-60" max="60" value="0"></div>
+            <div class="control"><div><label for="highlights">Altas luces</label><output id="highlights-output">0</output></div><input id="highlights" type="range" min="-60" max="60" value="0"></div>
+            <div class="control"><div><label for="vignette">Viñeta</label><output id="vignette-output">0</output></div><input id="vignette" type="range" min="0" max="100" value="0"></div>
             <div class="control"><div><label for="sharpness">Enfoque visual</label><output id="sharpness-output">0</output></div><input id="sharpness" type="range" min="0" max="100" value="0"></div>
-            <p class="disclaimer">Los ajustes se aplican a la exportación. El original no se sobrescribe.</p>
+            <p class="disclaimer editor-disclaimer">La vista previa se procesa en el dispositivo. El original no se sobrescribe.</p>
           </div>
         </div>
+
+        <section class="curve-card card">
+          <div class="curve-heading"><div><p class="eyebrow">AJUSTE AVANZADO</p><h2>Curvas tonales</h2><p class="muted">Arrastrá los dos puntos interiores para modificar la respuesta tonal.</p></div><div class="curve-tools"><select id="curve-channel" aria-label="Canal de curva"><option value="master">RGB</option><option value="red">Rojo</option><option value="green">Verde</option><option value="blue">Azul</option></select><button class="button secondary" id="reset-curve" type="button">Restablecer curva</button></div></div>
+          <canvas id="tone-curve" width="420" height="250" aria-label="Editor interactivo de curva tonal. Arrastrá los puntos interiores"></canvas>
+          <p class="curve-help">Izquierda: tonos oscuros. Derecha: tonos claros. Los extremos permanecen fijos para conservar negros y blancos de referencia.</p>
+        </section>
+
         <div class="presets card"><div><p class="eyebrow">PUNTO DE PARTIDA</p><h2>Looks rápidos</h2></div>
           <div class="preset-list">
             <button class="preset" data-preset="natural"><span class="preset-swatch natural"></span>Natural</button>
@@ -122,7 +170,7 @@
         <div id="gallery-empty" class="analysis-empty"><span class="sparkle">▧</span><strong>Tu galería está vacía</strong><span>Guardá una edición para verla acá.</span></div>
       </section>
     </main>
-    <footer><span>LUMINA v1.0</span><span>LOCAL FIRST · SIN CUENTAS · SIN API</span></footer>
+    <footer><span>LUMINA v1.1</span><span>LOCAL FIRST · SIN CUENTAS · SIN API DE PAGO</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script type="module" src="./js/app.js"></script>

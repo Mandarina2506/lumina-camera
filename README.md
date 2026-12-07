@@ -1,63 +1,102 @@
-# LUMINA Camera Studio · On-device v1
+# LUMINA Camera Studio · on-device v1.1
 
-Primera base funcional de LUMINA. La captura, análisis básico, edición y galería se ejecutan en el navegador del dispositivo. No hay backend, cuentas, API keys ni subida de fotografías.
+LUMINA es una PWA de cámara y revelado fotográfico con procesamiento en el navegador. No tiene cuentas, backend propio, API key ni servicio de pago.
+
+## Qué incorpora esta versión
+
+### Cámara y almacenamiento
+- Cámara trasera preferida y captura desde el navegador.
+- Importación de imágenes.
+- Galería privada mediante IndexedDB.
+- Historial de hasta 20 análisis, guardado en el almacenamiento local del navegador.
+
+### Reconocimiento de escenas con IA
+- Clasificación neuronal con MobileNetV2 (TensorFlow.js), ejecutada en el dispositivo.
+- La clasificación busca indicios de paisaje, arquitectura, comida, mascotas/animales y retrato.
+- Se muestran la etiqueta reconocida y la puntuación que asignó el modelo.
+
+**Alcance real del clasificador:** MobileNet está entrenado para clasificar categorías de ImageNet, no es un modelo especializado de escenas fotográficas. LUMINA agrupa algunas de sus etiquetas en las cinco familias anteriores. Por eso el resultado es orientativo: puede reconocer un objeto sin comprender toda la escena, y no siempre podrá clasificar una fotografía como retrato o paisaje.
+
+### Asistentes de composición e iluminación
+- Estimación del centro de actividad visual a partir de bordes y color. No es detección de personas ni segmentación del sujeto.
+- Sugerencias de encuadre basadas en el peso visual estimado y la regla de los tercios.
+- Lectura de brillo, contraste, saturación, sombras profundas, altas luces y nitidez aproximada.
+- Evaluación orientativa de composición, iluminación, nitidez y color, con puntuación global.
+
+### Editor avanzado
+- Brillo, contraste, saturación y temperatura.
+- Matiz verde/magenta.
+- Control separado de sombras y altas luces.
+- Viñeta y enfoque visual.
+- Curvas tonales editables para RGB, rojo, verde y azul. Los dos puntos interiores se arrastran con el dedo o el mouse.
+- Looks rápidos y exportación JPEG sin sobrescribir el original.
+
+## Privacidad y funcionamiento sin conexión
+
+Las fotografías se procesan en el navegador. El código de clasificación recibe un `canvas` local; no hay una función que envíe las imágenes a un servidor.
+
+**Primer uso de IA:** para no inflar el ZIP con varios megabytes de runtime y pesos, TensorFlow.js, MobileNet y el modelo se descargan desde repositorios públicos cuando se ejecuta el primer análisis con IA. El service worker intenta guardar esos recursos en la caché del navegador. Una vez descargados, el reconocimiento puede funcionar sin conexión mientras el navegador conserve esa caché. El navegador o Android pueden eliminarla; por eso no se promete almacenamiento permanente.
+
+Esto significa que la aplicación no necesita una API de inferencia ni conexión para procesar una foto, pero el primer uso del modelo sí requiere internet. Una distribución estrictamente offline desde el primer arranque tendría que incluir físicamente el runtime y los pesos del modelo en el repositorio.
 
 ## Requisitos
-- Node.js LTS (solo para levantar el servidor local de desarrollo).
-- Navegador moderno. En Android, Chrome suele ofrecer la compatibilidad más predecible.
-- Permiso de cámara.
-- HTTPS o `localhost` para `getUserMedia`.
+- Navegador moderno con WebAssembly/WebGL.
+- HTTPS o `localhost` para acceder a la cámara.
+- Conexión a internet durante la primera carga del motor y del modelo de IA.
+- Memoria disponible para ejecutar MobileNetV2. En teléfonos modestos puede tardar más.
+
+En Android, Chrome suele ofrecer una compatibilidad predecible. La aplicación también puede abrirse desde la URL HTTPS de GitHub Pages.
 
 ## Ejecutar en VS Code
-Abrí la carpeta del proyecto en VS Code y, en la terminal:
 
-```bash
-npx serve .
-```
-
-Abrí la dirección local que indique la terminal. Alternativamente, con Python:
+Abrí la carpeta del proyecto y en la terminal ejecutá:
 
 ```bash
 python -m http.server 8000
 ```
 
-Después visitá `http://localhost:8000`.
+Después visitá `http://localhost:8000`. También podés usar `npx serve .` si Node.js está instalado.
 
-No abras `index.html` haciendo doble clic: los módulos JavaScript y el service worker requieren un servidor local.
+No abras `index.html` con doble clic: los módulos JavaScript y el service worker necesitan un servidor local.
 
 ## Publicar en GitHub Pages
-1. Creá un repositorio vacío en GitHub.
+
+1. Creá un repositorio vacío.
 2. Copiá el contenido de esta carpeta al repositorio.
-3. En la terminal de VS Code:
+3. En la terminal de VS Code ejecutá cada línea por separado:
 
 ```bash
 git init
 git add .
-git commit -m "Crear LUMINA on-device v1"
+git commit -m "Actualizar LUMINA a v1.1 con IA local y editor avanzado"
 git branch -M main
 git remote add origin https://github.com/TU-USUARIO/TU-REPOSITORIO.git
 git push -u origin main
 ```
 
-4. En GitHub: Settings → Pages → Deploy from a branch → `main` → `/ (root)` → Save.
-5. Abrí la URL HTTPS publicada y aceptá el permiso de cámara.
+4. En GitHub abrí **Settings → Pages**.
+5. Seleccioná **Deploy from a branch**, rama `main`, carpeta `/ (root)` y guardá.
+6. Abrí la dirección HTTPS publicada y aceptá el permiso de cámara.
 
-Si PowerShell no acepta comandos encadenados, ejecutá cada línea por separado.
+## Probar en el Motorola
 
-## Funciones incluidas
-- Cámara trasera preferida y captura local.
-- Importación de imágenes.
-- Análisis local de brillo, contraste, saturación y una estimación sencilla de nitidez.
-- Recomendaciones basadas en reglas, no en un modelo generativo.
-- Editor con brillo, contraste, saturación, temperatura aproximada, enfoque visual y presets.
-- Galería local mediante IndexedDB.
-- Service worker para almacenar los archivos principales y abrir la app sin conexión después de la primera carga.
+1. Abrí la URL de GitHub Pages con Chrome.
+2. Activá la cámara o importá una fotografía.
+3. Tocá **Analizar fotografía**. La primera vez se descargan el motor y el modelo; el botón informa el estado.
+4. En el editor probá las curvas RGB, sombras, altas luces, temperatura, matiz y viñeta.
+5. Activá el modo avión y repetí un análisis después de que el primer análisis haya terminado. Esto comprueba si el navegador conservó los recursos en caché.
 
-## Limitaciones conocidas
-- Esta v1 no incorpora todavía un modelo neuronal de clasificación de escenas. El análisis implementado es procesamiento clásico de píxeles y reglas.
-- El navegador no garantiza controles manuales de ISO, velocidad de obturación, enfoque óptico o balance de blancos. Esos controles requieren soporte específico del navegador/dispositivo o una app Android nativa con Camera2/CameraX.
-- El almacenamiento del navegador puede ser borrado por el sistema o por el usuario. Exportá copias importantes.
-- La app importa y guarda fotos dentro del almacenamiento de su propio navegador; no escribe directamente en la galería del sistema.
+Si la primera clasificación no carga, revisá la conexión e intentá de nuevo. El análisis clásico sigue disponible incluso cuando la IA no consigue descargarse.
 
-## Siguiente fase de IA real
-Integrar MediaPipe Tasks Vision o un modelo ligero ONNX, alojando los archivos del runtime y del modelo dentro del proyecto para mantener la inferencia offline. Antes de elegir el modelo definitivo, medir memoria, tamaño de descarga y velocidad en el Motorola objetivo.
+## Limitaciones de cámara
+
+El navegador no garantiza controles manuales de ISO, velocidad de obturación, enfoque óptico o balance de blancos. Esos controles dependen del soporte del navegador y del dispositivo; para acceso completo a Camera2/CameraX sería necesaria una aplicación Android nativa.
+
+La galería guarda dentro del almacenamiento de LUMINA, no directamente en la aplicación Galería de Android. Exportá las fotos importantes fuera de la PWA.
+
+## Tecnologías y referencias
+
+- TensorFlow.js MobileNet: https://github.com/tensorflow/tfjs-models/tree/master/mobilenet
+- TensorFlow.js: https://www.tensorflow.org/js
+
+El modelo de MobileNet publicado por TensorFlow.js clasifica imágenes con etiquetas de ImageNet. El runtime de inferencia es TensorFlow.js y el modelo se carga mediante `@tensorflow-models/mobilenet`.
