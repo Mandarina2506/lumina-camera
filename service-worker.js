@@ -1,4 +1,4 @@
-const CACHE="lumina-shell-v1-3";
+const CACHE="lumina-shell-v1-4";
 const REMOTE_ASSET_HOSTS=new Set(["cdn.jsdelivr.net","storage.googleapis.com","tfhub.dev"]);
 const CORE=[
   "./","./index.html","./css/styles.css","./js/app.js","./js/camera.js",

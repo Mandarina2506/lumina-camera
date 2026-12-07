@@ -1,66 +1,56 @@
-# LUMINA Camera Studio · on-device v1.3
+# LUMINA Camera Studio · on-device v1.4
 
-LUMINA es una PWA de cámara y revelado fotográfico que procesa las imágenes dentro del navegador. No tiene cuentas, backend propio, API key ni servicio de pago.
+LUMINA es una aplicación web progresiva de cámara y revelado fotográfico. La pantalla principal ahora es una cámara única: captura, proporciones, controles disponibles y acceso contextual al análisis inteligente forman parte del mismo flujo. El editor y la galería siguen siendo herramientas secundarias accesibles desde la barra superior.
 
-## Novedades de v1.3
+## Novedades de v1.4
 
-### Modo Captura independiente
-- Nueva sección **Captura**, separada del Asistente fotográfico.
-- Interfaz directa para activar la cámara, tomar, repetir, guardar en la galería local o descargar.
-- Relaciones de aspecto: Original, 4:3, 16:9, 1:1, 3:2 y 9:16.
-- La relación seleccionada se aplica al archivo JPEG final mediante un recorte centrado; no es solo una máscara visual de la vista previa.
-- Cuadrícula de tercios que se puede activar o desactivar.
-- Vista previa que adapta su forma a la relación elegida.
+### Cámara principal unificada
+- La aplicación abre directamente en la cámara; se eliminó la introducción y la navegación principal anterior.
+- Se eliminó la página independiente «Asistente» y la segunda instancia de cámara. LUMINA utiliza un único flujo de cámara.
+- Interfaz inspirada en la jerarquía de la cámara Motorola: visor dominante, controles rápidos en la zona superior, disparador centrado y accesos secundarios compactos.
+- Accesos superiores para Cámara, Editor y Galería. Editor y Galería tienen un botón para volver a Cámara.
+- La pantalla de captura conserva la cuadrícula, la relación de aspecto y los controles manuales que el navegador permita utilizar.
 
-### Controles de cámara compatibles
-- La sección Captura consulta las capacidades expuestas por el navegador y el dispositivo.
-- Si están disponibles, muestra zoom, compensación de exposición y modo de enfoque.
-- Los controles que el dispositivo no expone permanecen ocultos. No se simula acceso a ISO, velocidad de obturación ni controles que el navegador no ofrece.
+### Asistencia integrada
+- La lectura heurística de iluminación aparece como una franja discreta bajo el visor mientras la cámara está activa.
+- Después de capturar o importar una imagen, aparece la acción «Analizar».
+- El reconocimiento de escena, composición, iluminación, evaluación y detección de objetos se muestran en un panel inferior superpuesto a la cámara; no constituyen una pestaña o modo de cámara independiente.
+- El panel se cierra con el botón de cierre, tocando el fondo o con Escape.
+- La fotografía analizada es la misma imagen capturada o importada en la pantalla principal.
 
-### Asistencia en directo
-- Muestreo local de una versión pequeña de la vista de cámara para estimar brillo, zonas oscuras y altas luces.
-- Consejos breves para escenas que parecen demasiado oscuras, muy luminosas o con contraste pronunciado.
-- Las sugerencias son heurísticas de exposición, no una evaluación neuronal ni una lectura semántica de la escena.
+### Captura y proporciones
+- Relaciones disponibles: Original, 4:3, 16:9, 1:1, 3:2 y 9:16.
+- La selección se aplica al JPEG final mediante recorte centrado.
+- Se puede repetir la toma, analizarla, enviarla al editor, guardarla en la galería o descargarla.
+- Los controles de zoom, compensación de exposición y enfoque solo aparecen cuando el navegador y la cámara los exponen.
 
-### Detección de sujetos y objetos
-- Nueva vista **Sujetos** dentro del Asistente.
-- Detector opcional COCO-SSD con la variante lite MobileNetV2.
-- Muestra cajas de localización, etiqueta y confianza estimada.
-- El modelo adicional se descarga solamente cuando se pulsa el botón de detección; la inferencia se ejecuta en el navegador.
-- Reconoce categorías comunes de COCO, no cualquier objeto ni todas las especies, productos o elementos arquitectónicos.
-
-### Se mantienen las funciones de v1.2
-- Reconocimiento de etiquetas con MobileNetV2.
+### Funciones conservadas
+- Clasificación de escenas con MobileNetV2.
 - Análisis clásico de luz, composición, contraste, color y nitidez estimada.
-- Sugerencias de composición e iluminación y evaluación orientativa.
-- Editor no destructivo con controles por categorías, curvas RGB y looks.
-- Galería privada en IndexedDB e historial local de análisis.
+- Evaluación orientativa y sugerencias de mejora.
+- Detección opcional de objetos con COCO-SSD.
+- Editor no destructivo con exposición, contraste, saturación, temperatura, matiz, sombras, luces, viñeta, enfoque visual, curvas RGB y looks.
+- Galería en IndexedDB e historial local de análisis.
 
 ## Privacidad y funcionamiento sin conexión
 
-Las fotografías se procesan en el navegador. El clasificador y el detector reciben imágenes mediante `canvas` local; la aplicación no contiene una función para subir fotos a servidores.
+Las fotografías se procesan en el navegador. La aplicación no contiene un servicio para subir las fotos a un servidor.
 
-**Primera ejecución de IA:** TensorFlow.js, los modelos y sus pesos se descargan desde repositorios públicos. El service worker intenta guardar los recursos remotos que pasan por los hosts configurados. Después, las inferencias pueden funcionar sin conexión mientras el navegador conserve esos recursos. El navegador o Android puede borrar su caché, así que no se garantiza almacenamiento permanente de los modelos.
+**Primera ejecución de IA:** TensorFlow.js, los modelos y sus pesos se descargan desde repositorios públicos. El service worker intenta guardar los recursos remotos de los hosts configurados. Las inferencias se ejecutan localmente mientras el navegador conserve los modelos en caché. El navegador o Android puede eliminar la caché, por lo que no se garantiza almacenamiento permanente.
 
-El modo Captura, la cámara del Asistente, el editor, la galería y el análisis clásico no requieren que las imágenes se envíen a internet. El primer uso de cada modelo requiere conexión.
-
-## Requisitos
-- Navegador moderno con soporte para `getUserMedia`, Canvas y módulos JavaScript.
-- HTTPS o `localhost` para el permiso de cámara.
-- Conexión durante la primera descarga de cada modelo de IA.
-- Memoria libre suficiente. La detección de objetos añade carga de memoria y procesamiento; es opcional y se ejecuta bajo demanda.
+La cámara requiere permiso de navegador y HTTPS o `localhost`. El análisis neuronal y la detección opcional requieren conexión durante la primera descarga de sus modelos. La lectura básica de iluminación, el recorte, el editor y la galería se procesan en el dispositivo.
 
 ## Ejecutar en VS Code
 
-Abrí la carpeta del proyecto y en la terminal ejecutá:
+Abrí la carpeta del proyecto y ejecutá en la terminal:
 
 ```bash
 python -m http.server 8000
 ```
 
-Después visitá `http://localhost:8000`. También podés usar `npx serve .` si Node.js está instalado.
+Después abrí `http://localhost:8000`. También podés utilizar `npx serve .` si Node.js está instalado.
 
-No abras `index.html` con doble clic: la cámara, los módulos y el service worker necesitan HTTPS o un servidor local.
+No abras `index.html` mediante doble clic: la cámara, los módulos JavaScript y el service worker requieren HTTPS o un servidor local.
 
 ## Publicar en GitHub Pages
 
@@ -68,32 +58,35 @@ Si el proyecto ya está conectado al repositorio, ejecutá cada línea por separ
 
 ```bash
 git add .
-git commit -m "Actualizar LUMINA a v1.3: captura independiente y detección de sujetos"
+git commit -m "Actualizar LUMINA a v1.4: cámara unificada e interfaz Motorola"
 git push
 ```
 
-En GitHub, comprobá **Settings → Pages → Deploy from a branch → main → /(root)**.
+En GitHub, comprobá **Settings → Pages → Deploy from a branch → main → /(root)**. Se cambió el nombre de caché del service worker para que la v1.4 no reutilice la caché de la versión anterior.
 
 ## Pruebas recomendadas en Android
 
-1. Abrí la PWA y entrá en **Captura**.
-2. Activá la cámara y probá Original, 4:3, 16:9, 1:1, 3:2 y 9:16.
-3. Tomá una foto con cada proporción y comprobá las dimensiones del archivo descargado; la proporción debe coincidir con la elegida.
-4. Guardá una captura en Galería y verificá que aparezca allí.
-5. Comprobá la cuadrícula y la asistencia de iluminación en directo.
-6. Abrí **Controles del dispositivo**. La presencia de zoom, exposición o enfoque depende de lo que el navegador exponga en el Motorola G77.
-7. En **Asistente**, importá una foto, ejecutá el análisis y abrí **Sujetos**.
-8. Ejecutá la detección opcional y comprobá las cajas y etiquetas.
-9. Después de descargar el modelo COCO-SSD, activá modo avión y repetí la detección para verificar si el navegador conservó la caché.
-10. Probá cambiar entre Captura, Asistente, Editor y Galería: al salir de Captura, el flujo de cámara debe detenerse.
+1. Abrí LUMINA. La pantalla inicial debe ser directamente la cámara, sin una página de bienvenida.
+2. Tocá **Abrir cámara** y concedé permiso cuando Android lo solicite.
+3. Cambiá las proporciones desde el control superior y probá Original, 4:3, 16:9, 1:1, 3:2 y 9:16.
+4. Activá o desactivá la cuadrícula.
+5. Abrí Ajustes y comprobá qué controles de zoom, exposición o enfoque expone el navegador.
+6. Tomá una fotografía. Deben aparecer las acciones Repetir, Editar, Analizar, Guardar y Descargar.
+7. Abrí **Analizar**. El panel de resultados debe deslizarse sobre la misma pantalla de cámara, sin navegar a una segunda cámara.
+8. Cerrá el panel con la X, tocando fuera o con Escape.
+9. Guardá la fotografía y comprobá que aparece en Galería.
+10. Abrí Editor y regresá con **Cámara** en la barra superior.
+11. Abrí Galería y regresá con **Cámara**.
+12. Al salir de Cámara hacia Editor o Galería, el flujo de vídeo debe detenerse.
 
 ## Limitaciones conocidas
 
-- Los controles manuales dependen del navegador, el dispositivo y la cámara seleccionada.
-- El recorte de aspecto es centrado. No incorpora todavía un marco de recorte que se pueda mover con el dedo.
-- Las sugerencias en directo estiman iluminación mediante muestreo de píxeles; no identifican sujetos ni sustituyen un fotómetro.
-- COCO-SSD usa un catálogo limitado de clases y puede omitir objetos pequeños u ocultos.
-- La galería guarda en el almacenamiento de LUMINA, no directamente en la aplicación Galería de Android. Usá **Descargar** para exportar la fotografía.
+- La apariencia y los controles manuales disponibles dependen del navegador y el dispositivo. La aplicación web no puede garantizar acceso a todos los controles nativos de Motorola.
+- El recorte de aspecto es centrado; no incluye todavía un marco de recorte que se pueda mover con el dedo.
+- La lectura en directo estima iluminación mediante muestreo de píxeles; no identifica sujetos ni reemplaza un fotómetro.
+- MobileNetV2 devuelve etiquetas probables, no una comprensión completa de la escena.
+- COCO-SSD reconoce un conjunto limitado de categorías y puede omitir objetos pequeños u ocultos.
+- La galería almacena las fotos dentro de LUMINA, no directamente en la aplicación Galería de Android. Usá **Descargar** para exportar el archivo.
 
 ## Tecnologías
 

@@ -1,340 +1,285 @@
-<!doctype html>
+<!DOCTYPE html>
+
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#11151c">
-  <meta name="description" content="LUMINA, cámara y estudio fotográfico privado con análisis y revelado local.">
-  <link rel="manifest" href="./manifest.json">
-  <link rel="stylesheet" href="./css/styles.css">
-  <title>LUMINA · Camera Studio v1.3</title>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
+<meta content="#050607" name="theme-color"/>
+<meta content="LUMINA, cámara y estudio fotográfico privado con análisis y revelado local." name="description"/>
+<link href="./manifest.json" rel="manifest"/>
+<link href="./css/styles.css" rel="stylesheet"/>
+<title>LUMINA · Camera Studio v1.4</title>
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="#capture-panel" aria-label="LUMINA inicio">
-        <span class="brand-mark">L</span>
-        <span class="brand-word">LUMINA<small>CAMERA STUDIO</small></span>
-      </a>
-      <div class="topbar-right">
-        <span class="privacy-pill"><i></i> PROCESAMIENTO LOCAL</span>
-        <span class="version-label">v1.3</span>
-      </div>
-    </header>
+<div class="app-shell">
+<header class="topbar camera-topbar">
+<a aria-label="LUMINA cámara" class="brand" href="#capture-panel">
+<span class="brand-mark">L</span>
+<span class="brand-word">LUMINA<small>CAMERA</small></span>
+</a>
+<nav aria-label="Herramientas" class="camera-toolbar">
+<button aria-current="page" aria-label="Cámara" class="toolbar-btn active" data-tab="capture" title="Cámara" type="button"><span>◉</span></button>
+<button aria-label="Editor" class="toolbar-btn" data-tab="editor" title="Editor" type="button"><span>◫</span></button>
+<button aria-label="Galería" class="toolbar-btn" data-tab="gallery" title="Galería" type="button"><span>▦</span><b class="count-pill" id="gallery-count">0</b></button>
+</nav>
+</header>
+<main>
 
-    <main>
-      <section class="intro intro-compact">
-        <div>
-          <p class="eyebrow">ESTUDIO FOTOGRÁFICO PERSONAL</p>
-          <h1>Mirar mejor. <em>Fotografiar mejor.</em></h1>
-          <p class="subheading">Capturá, analizá y revelá fotografías. Tus imágenes permanecen en este dispositivo.</p>
-        </div>
-      </section>
 
-      <nav class="tabs main-tabs" aria-label="Navegación principal">
-        <button class="tab active" data-tab="capture" type="button"><span class="tab-icon">◉</span><span>Captura</span></button>
-        <button class="tab" data-tab="camera" type="button"><span class="tab-icon">✧</span><span>Asistente</span></button>
-        <button class="tab" data-tab="editor" type="button"><span class="tab-icon">◫</span><span>Editor</span></button>
-        <button class="tab" data-tab="gallery" type="button"><span class="tab-icon">▦</span><span>Galería</span><span id="gallery-count" class="count-pill">0</span></button>
-      </nav>
+<section class="panel active camera-screen" id="capture-panel">
+<div class="camera-app-frame">
+<div class="camera-quick-controls">
+<button aria-controls="capture-ratio-menu" aria-expanded="false" class="quick-control ratio-trigger" id="ratio-menu-toggle" type="button">
+<span class="quick-control-icon">▣</span><span id="active-ratio-label">4:3</span><span class="quick-control-chevron">⌄</span>
+</button>
+<button aria-pressed="true" class="quick-control" id="capture-grid-toggle" title="Cuadrícula" type="button"><span class="quick-control-icon">▦</span><span>Cuadrícula</span></button>
+<button aria-controls="device-controls" aria-expanded="false" class="quick-control" id="camera-settings-toggle" title="Ajustes de cámara" type="button"><span class="quick-control-icon">⚙</span><span>Ajustes</span></button>
+</div>
+<div class="capture-stage motorola-stage">
+<div class="capture-only-viewfinder" id="capture-only-viewfinder" style="--capture-aspect: 4 / 3">
+<video autoplay="" hidden="" id="capture-only-video" muted="" playsinline=""></video>
+<canvas hidden="" id="capture-only-canvas"></canvas>
+<img alt="Fotografía capturada" hidden="" id="capture-only-preview"/>
+<div class="capture-only-overlay">
+<div class="focus-corners"></div>
+<div class="grid-lines" id="capture-grid-lines"></div>
+<span class="viewfinder-label" id="capture-only-status">CÁMARA LISTA</span>
+<span class="viewfinder-badge">LUMINA</span>
+<button aria-label="Abrir análisis inteligente" class="viewfinder-ai-button" disabled="" id="open-analysis" title="Análisis inteligente" type="button">✧</button>
+</div>
+<div class="capture-only-placeholder" id="capture-only-placeholder">
+<span class="camera-glyph">◉</span>
+<strong>Prepará tu encuadre</strong>
+<span>Activá la cámara para empezar a fotografiar.</span>
+<button class="button primary launch-camera" id="capture-only-start" type="button">Abrir cámara</button>
+</div>
+</div>
+</div>
+<div aria-live="polite" class="camera-live-info" id="camera-live-info">
+<span class="guidance-dot"></span>
+<p>La asistencia de luz aparecerá aquí mientras encuadrás.</p>
+</div>
+<section class="ratio-control-block" hidden="" id="capture-ratio-menu">
+<div class="ratio-control-heading"><strong>Relación de aspecto</strong><span id="capture-ratio-description">Recorte centrado · 4:3</span></div>
+<div aria-label="Elegir relación de aspecto" class="ratio-options" id="capture-ratio-options" role="group">
+<button aria-pressed="false" class="ratio-option" data-ratio="original" type="button">Original</button>
+<button aria-pressed="true" class="ratio-option active" data-ratio="4:3" type="button">4:3</button>
+<button aria-pressed="false" class="ratio-option" data-ratio="16:9" type="button">16:9</button>
+<button aria-pressed="false" class="ratio-option" data-ratio="1:1" type="button">1:1</button>
+<button aria-pressed="false" class="ratio-option" data-ratio="3:2" type="button">3:2</button>
+<button aria-pressed="false" class="ratio-option" data-ratio="9:16" type="button">9:16</button>
+</div>
+<p class="ratio-help">La proporción se aplica a la fotografía guardada mediante un recorte centrado.</p>
+</section>
+<details class="device-controls camera-settings-panel" id="device-controls">
+<summary>Controles manuales <span>Disponibles según el teléfono</span></summary>
+<div class="device-controls-grid">
+<div class="device-range" hidden="" id="capture-zoom-wrap"><div><label for="capture-zoom">Zoom</label><output id="capture-zoom-output">1×</output></div><input id="capture-zoom" max="1" min="1" step="0.1" type="range" value="1"/></div>
+<div class="device-range" hidden="" id="capture-exposure-wrap"><div><label for="capture-exposure">Exposición</label><output id="capture-exposure-output">0</output></div><input id="capture-exposure" max="0" min="0" step="0.1" type="range" value="0"/></div>
+<div class="device-select" hidden="" id="capture-focus-wrap"><label for="capture-focus">Enfoque</label><select id="capture-focus"></select></div>
+<p class="device-controls-note" id="device-controls-note">Los controles aparecen solo cuando el navegador y la cámara los exponen.</p>
+</div>
+</details>
+<div class="camera-bottom-panel">
+<div class="capture-only-controls" id="capture-live-controls">
+<button aria-label="Importar fotografía" class="camera-round-action" id="capture-import-button" title="Importar fotografía" type="button">＋</button>
+<button aria-label="Tomar fotografía" class="button primary shutter" disabled="" id="capture-only-shutter" type="button"><span></span></button>
+<button aria-label="Abrir galería" class="camera-round-action" data-tab="gallery" id="camera-gallery-shortcut" title="Galería" type="button">▣</button>
+</div>
+<div class="capture-result-controls" hidden="" id="capture-result-controls">
+<button class="button secondary" id="capture-only-retake" type="button">Repetir</button>
+<button class="button secondary" id="capture-only-edit" type="button">Editar</button>
+<button class="button primary analyze-action" disabled="" id="analyze-button" type="button">Analizar ✧</button>
+<button class="button secondary" id="capture-only-save" type="button">Guardar</button>
+<button aria-label="Descargar fotografía" class="button secondary" id="capture-only-download" type="button">↓</button>
+</div>
+<div class="camera-mode-rail"><span class="mode-current">FOTO</span><span>Captura local</span><span class="mode-ai-hint">IA opcional ✧</span></div>
+</div>
+<input accept="image/*" hidden="" id="file-input" type="file"/>
+</div>
+</section>
 
-      <section id="capture-panel" class="panel active">
-        <div class="page-heading capture-page-heading">
-          <div><p class="eyebrow">MODO DE CAPTURA</p><h2>Tu momento, sin distracciones</h2><p class="muted">Una cámara directa. Elegí el encuadre y dispará.</p></div>
-          <span class="device-status"><i></i> Captura local</span>
-        </div>
-        <div class="capture-only-layout">
-          <section class="capture-only-card">
-            <div class="capture-stage">
-              <div class="capture-only-viewfinder" id="capture-only-viewfinder" style="--capture-aspect: 4 / 3">
-                <video id="capture-only-video" autoplay playsinline muted hidden></video>
-                <canvas id="capture-only-canvas" hidden></canvas>
-                <img id="capture-only-preview" alt="Fotografía capturada" hidden>
-                <div class="capture-only-overlay">
-                  <div class="focus-corners"></div>
-                  <div class="grid-lines" id="capture-grid-lines"></div>
-                  <span class="viewfinder-label" id="capture-only-status">CÁMARA INACTIVA</span>
-                  <span class="viewfinder-badge">LUMINA <span>·</span> CAPTURE</span>
-                </div>
-                <div class="capture-only-placeholder" id="capture-only-placeholder">
-                  <span class="camera-glyph">◉</span>
-                  <strong>Prepará tu encuadre</strong>
-                  <span>Activá la cámara para empezar a fotografiar.</span>
-                </div>
-              </div>
-            </div>
-            <div class="ratio-control-block">
-              <div class="ratio-control-heading"><strong>Relación de aspecto</strong><span id="capture-ratio-description">Recorte centrado · 4:3</span></div>
-              <div class="ratio-options" id="capture-ratio-options" role="group" aria-label="Elegir relación de aspecto">
-                <button class="ratio-option" type="button" data-ratio="original" aria-pressed="false">Original</button>
-                <button class="ratio-option active" type="button" data-ratio="4:3" aria-pressed="true">4:3</button>
-                <button class="ratio-option" type="button" data-ratio="16:9" aria-pressed="false">16:9</button>
-                <button class="ratio-option" type="button" data-ratio="1:1" aria-pressed="false">1:1</button>
-                <button class="ratio-option" type="button" data-ratio="3:2" aria-pressed="false">3:2</button>
-                <button class="ratio-option" type="button" data-ratio="9:16" aria-pressed="false">9:16</button>
-              </div>
-              <p class="ratio-help">La proporción se aplica al archivo final, no solamente a la vista previa. El recorte conserva la mayor resolución disponible del flujo de cámara.</p>
-            </div>
-            <div class="capture-only-controls" id="capture-live-controls">
-              <button class="button secondary" id="capture-only-start" type="button"><span class="button-symbol">◉</span><span>Activar cámara</span></button>
-              <button class="button primary shutter" id="capture-only-shutter" type="button" disabled aria-label="Tomar fotografía"><span></span></button>
-              <button class="button secondary" id="capture-grid-toggle" type="button" aria-pressed="true">Cuadrícula</button>
-            </div>
-            <div class="capture-result-controls" id="capture-result-controls" hidden>
-              <button class="button secondary" id="capture-only-retake" type="button">Repetir</button>
-              <button class="button primary" id="capture-only-save" type="button">Guardar en galería</button>
-              <button class="button secondary" id="capture-only-download" type="button">Descargar</button>
-            </div>
-            <details class="device-controls" id="device-controls">
-              <summary>Controles del dispositivo <span>Zoom y exposición, si están disponibles</span></summary>
-              <div class="device-controls-grid">
-                <div class="device-range" id="capture-zoom-wrap" hidden><div><label for="capture-zoom">Zoom</label><output id="capture-zoom-output">1×</output></div><input id="capture-zoom" type="range" min="1" max="1" step="0.1" value="1"></div>
-                <div class="device-range" id="capture-exposure-wrap" hidden><div><label for="capture-exposure">Compensación de exposición</label><output id="capture-exposure-output">0</output></div><input id="capture-exposure" type="range" min="0" max="0" step="0.1" value="0"></div>
-                <div class="device-select" id="capture-focus-wrap" hidden><label for="capture-focus">Enfoque</label><select id="capture-focus"></select></div>
-                <p class="device-controls-note" id="device-controls-note">Los controles se muestran solo cuando el navegador y la cámara los exponen.</p>
-              </div>
-            </details>
-          </section>
-          <aside class="capture-side-card">
-            <div class="capture-side-icon">✦</div>
-            <p class="eyebrow">ASISTENCIA EN DIRECTO</p>
-            <h3>Una pequeña ayuda antes del disparo</h3>
-            <div class="live-guidance" id="capture-live-guidance" aria-live="polite"><span class="guidance-dot"></span><p>Activá la cámara para recibir una lectura básica de iluminación.</p></div>
-            <div class="capture-side-tip"><strong>Composición</strong><p>Probá ubicar el elemento principal cerca de uno de los puntos de intersección de la cuadrícula, en lugar de centrarlo automáticamente.</p></div>
-            <div class="capture-side-tip"><strong>Relación de aspecto</strong><p>4:3 ofrece un encuadre equilibrado; 16:9 es panorámico; 1:1 es cuadrado; 9:16 es vertical. “Original” evita recortar el flujo de cámara.</p></div>
-            <p class="capture-privacy-note"><span>●</span> Las fotografías se procesan y guardan localmente en este navegador.</p>
-          </aside>
-        </div>
-      </section>
+<section class="panel" id="editor-panel">
+<div class="page-heading editor-page-heading">
+<div><p class="eyebrow">REVELADO NO DESTRUCTIVO</p><h2>Editor fotográfico</h2></div>
+<span class="device-status">El original no se sobrescribe</span>
+<button class="button secondary back-camera" data-tab="capture" type="button">‹ Cámara</button></div>
+<div class="editor-workspace">
+<section class="editor-preview card">
+<div class="editor-preview-top"><span class="preview-label">VISTA PREVIA</span><span class="preview-state" id="editor-status">SIN IMAGEN</span></div>
+<div class="editor-image-wrap" id="editor-empty">
+<div class="camera-glyph">✧</div><strong>Elegí una foto para empezar.</strong>
+<span>La edición se procesa en tu dispositivo.</span>
+<button class="button secondary" id="editor-import" type="button">Importar fotografía</button>
+</div>
+<canvas aria-label="Vista previa de la fotografía editada" hidden="" id="editor-image"></canvas>
+<div class="editor-actions"><button class="button secondary" id="reset-edit" type="button">Restablecer</button><button class="button primary" disabled="" id="save-photo" type="button">Guardar en galería</button></div>
+</section>
+<section class="editor-panel card">
+<div class="editor-panel-heading"><div><p class="eyebrow">CONTROLES DE REVELADO</p><h3>Ajustá tu imagen</h3></div><span class="editor-control-count">9 ajustes</span></div>
+<nav aria-label="Categorías del editor" class="editor-tabs">
+<button class="editor-tab active" data-editor-tab="light" type="button">Luz</button>
+<button class="editor-tab" data-editor-tab="color" type="button">Color</button>
+<button class="editor-tab" data-editor-tab="detail" type="button">Detalle</button>
+<button class="editor-tab" data-editor-tab="curves" type="button">Curvas</button>
+<button class="editor-tab" data-editor-tab="looks" type="button">Looks</button>
+</nav>
+<section class="editor-tab-panel active" data-editor-pane="light" id="editor-light">
+<div class="editor-section-title"><strong>Exposición y contraste</strong><span>LUZ</span></div>
+<div class="control-grid">
+<div class="control"><div><label for="brightness">Exposición / brillo</label><output id="brightness-output">100%</output></div><input id="brightness" max="150" min="50" type="range" value="100"/></div>
+<div class="control"><div><label for="contrast">Contraste</label><output id="contrast-output">100%</output></div><input id="contrast" max="160" min="50" type="range" value="100"/></div>
+</div>
+<p class="control-hint">La exposición aclara u oscurece la imagen. El contraste separa las zonas claras de las oscuras.</p>
+</section>
+<section class="editor-tab-panel" data-editor-pane="color" hidden="" id="editor-color">
+<div class="editor-section-title"><strong>Color y balance</strong><span>COLOR</span></div>
+<div class="control-grid">
+<div class="control"><div><label for="saturation">Saturación</label><output id="saturation-output">100%</output></div><input id="saturation" max="180" min="0" type="range" value="100"/></div>
+<div class="control"><div><label for="warmth">Temperatura</label><output id="warmth-output">0</output></div><input id="warmth" max="40" min="-40" type="range" value="0"/></div>
+<div class="control"><div><label for="tint">Matiz verde / magenta</label><output id="tint-output">0</output></div><input id="tint" max="40" min="-40" type="range" value="0"/></div>
+</div>
+<p class="control-hint">Usá la temperatura para corregir tonos fríos o cálidos y el matiz para ajustar verde o magenta.</p>
+</section>
+<section class="editor-tab-panel" data-editor-pane="detail" hidden="" id="editor-detail">
+<div class="editor-section-title"><strong>Rango tonal y detalle</strong><span>DETALLE</span></div>
+<div class="control-grid">
+<div class="control"><div><label for="shadows">Sombras</label><output id="shadows-output">0</output></div><input id="shadows" max="60" min="-60" type="range" value="0"/></div>
+<div class="control"><div><label for="highlights">Altas luces</label><output id="highlights-output">0</output></div><input id="highlights" max="60" min="-60" type="range" value="0"/></div>
+<div class="control"><div><label for="vignette">Viñeta</label><output id="vignette-output">0</output></div><input id="vignette" max="100" min="0" type="range" value="0"/></div>
+<div class="control"><div><label for="sharpness">Enfoque visual</label><output id="sharpness-output">0</output></div><input id="sharpness" max="100" min="0" type="range" value="0"/></div>
+</div>
+<p class="control-hint">Recuperá detalle tonal con moderación. El enfoque visual puede acentuar ruido y halos si se aplica en exceso.</p>
+</section>
+<section class="editor-tab-panel curve-tab-panel" data-editor-pane="curves" hidden="" id="editor-curves">
+<div class="editor-section-title"><strong>Curvas tonales</strong><span>AVANZADO</span></div>
+<p class="control-hint">Arrastrá los puntos interiores. La curva RGB modifica todos los canales; elegí un canal para corregir un color.</p>
+<div class="curve-tools"><select aria-label="Canal de curva" id="curve-channel"><option value="master">RGB</option><option value="red">Rojo</option><option value="green">Verde</option><option value="blue">Azul</option></select><button class="button secondary small-button" id="reset-curve" type="button">Restablecer</button></div>
+<canvas aria-label="Editor interactivo de curva tonal. Arrastrá los puntos interiores" height="250" id="tone-curve" width="420"></canvas>
+<p class="curve-help">Izquierda: tonos oscuros. Derecha: tonos claros.</p>
+</section>
+<section class="editor-tab-panel" data-editor-pane="looks" hidden="" id="editor-looks">
+<div class="editor-section-title"><strong>Looks rápidos</strong><span>INSPIRACIÓN</span></div>
+<p class="control-hint">Elegí un punto de partida y después afiná los controles manualmente.</p>
+<div class="preset-list">
+<button class="preset" data-preset="natural" type="button"><span class="preset-swatch natural"></span><span>Natural</span></button>
+<button class="preset" data-preset="warm" type="button"><span class="preset-swatch warm"></span><span>Cálido</span></button>
+<button class="preset" data-preset="cinema" type="button"><span class="preset-swatch cinema"></span><span>Cinemático</span></button>
+<button class="preset" data-preset="mono" type="button"><span class="preset-swatch mono"></span><span>Monocromo</span></button>
+<button class="preset" data-preset="soft" type="button"><span class="preset-swatch soft"></span><span>Suave</span></button>
+</div>
+</section>
+</section>
+</div>
+</section>
+<section class="panel" id="gallery-panel">
+<div class="page-heading gallery-heading"><div><p class="eyebrow">TU ARCHIVO PRIVADO</p><h2>Galería</h2><p class="muted">Las fotos guardadas permanecen en el almacenamiento de este navegador.</p></div><button class="button outline" id="clear-gallery" type="button">Vaciar galería</button><button class="button secondary back-camera" data-tab="capture" type="button">‹ Cámara</button></div>
+<div class="gallery-grid" id="gallery-grid"></div>
+<div class="gallery-empty analysis-empty" id="gallery-empty"><span class="empty-orbit">▦</span><strong>Tu galería está vacía</strong><span>Guardá una edición para verla acá.</span></div>
+</section>
+<section aria-label="Asistencia fotográfica" class="analysis-sheet" hidden="" id="analysis-sheet">
+<button aria-label="Cerrar análisis" class="analysis-sheet-backdrop" id="close-analysis-backdrop" type="button"></button>
+<div aria-labelledby="analysis-sheet-title" aria-modal="true" class="analysis-sheet-panel" role="dialog">
+<div class="analysis-sheet-handle"></div>
+<header class="analysis-sheet-heading">
+<div><p class="eyebrow">LUMINA ANALYSIS · LOCAL AI</p><h2 id="analysis-sheet-title">Análisis de esta foto</h2></div>
+<button aria-label="Cerrar" class="sheet-close" id="close-analysis" type="button">×</button>
+</header>
+<div class="analysis-sheet-content"><aside class="analysis-card">
+<div class="analysis-card-heading">
+<div><p class="eyebrow">ANÁLISIS LUMINA</p><h2>Lectura inteligente</h2></div>
+<span class="ai-indicator"><i></i> LOCAL AI</span>
+</div>
+<div class="analysis-empty" id="analysis-empty">
+<span class="empty-orbit">✳</span>
+<strong>Esperando una fotografía</strong>
+<span>Después de capturar o importar, iniciá el análisis para recibir observaciones.</span>
+<div class="empty-feature-list"><span>Escena</span><span>Composición</span><span>Luz</span><span>Evaluación</span></div>
+</div>
+<div hidden="" id="analysis-results">
+<nav aria-label="Herramientas de análisis" class="analysis-tabs">
+<button class="analysis-tab active" data-analysis-tab="scene" type="button">Escena</button>
+<button class="analysis-tab" data-analysis-tab="composition" type="button">Composición</button>
+<button class="analysis-tab" data-analysis-tab="light" type="button">Luz</button>
+<button class="analysis-tab" data-analysis-tab="evaluation" type="button">Puntaje</button>
+<button class="analysis-tab" data-analysis-tab="subjects" type="button">Sujetos</button>
+</nav>
+<section class="analysis-pane active" data-analysis-pane="scene" id="scene-pane">
+<div class="scene-box">
+<div class="section-kicker">RECONOCIMIENTO CON IA</div>
+<div class="scene-main"><span class="scene-icon" id="scene-icon">◇</span><div><strong id="scene-category">Escena sin clasificar</strong><p id="scene-label">El modelo todavía no realizó una predicción.</p></div></div>
+<div class="scene-confidence"><span>Confianza de la etiqueta</span><strong id="scene-confidence">—</strong></div>
+<div class="scene-meter"><span id="scene-meter"></span></div>
+<p class="tiny-note" id="scene-note">MobileNetV2 · clasificación local de imágenes</p>
+</div>
+<div class="subsection-heading"><span>OTRAS ETIQUETAS</span><span>Del modelo</span></div>
+<div class="scene-alternatives" id="scene-alternatives"><span class="muted">Las alternativas aparecerán después del análisis.</span></div>
+<div class="learning-card compact-learning"><span class="learning-icon">✦</span><div><strong>Qué significa</strong><p id="scene-learning">El modelo busca patrones visuales y propone etiquetas probables. No interpreta la escena como una persona.</p></div></div>
+</section>
+<section class="analysis-pane" data-analysis-pane="composition" hidden="" id="composition-pane">
+<div class="analysis-scoreline"><div><span class="section-kicker">LECTURA DEL ENCUADRE</span><strong id="composition-score">—</strong></div><span>/ 100</span></div>
+<p class="pane-intro" id="composition-advice">—</p>
+<div class="mini-metric-grid">
+<div class="mini-metric"><span>Centro visual</span><strong id="composition-position">—</strong></div>
+<div class="mini-metric"><span>Simetría estimada</span><strong id="symmetry-value">—</strong></div>
+<div class="mini-metric"><span>Horizonte probable</span><strong id="horizon-value">—</strong></div>
+<div class="mini-metric"><span>Líneas dominantes</span><strong id="lines-value">—</strong></div>
+</div>
+<div class="insight-card"><div class="insight-title"><span>01</span><strong>Cómo mejorar el encuadre</strong></div><p id="composition-learning">—</p></div>
+<p class="disclaimer panel-disclaimer">El horizonte, la simetría y las líneas son estimaciones por análisis de píxeles; pueden confundirse con bordes de edificios, objetos o vegetación.</p>
+</section>
+<section class="analysis-pane" data-analysis-pane="light" hidden="" id="light-pane">
+<div class="analysis-scoreline"><div><span class="section-kicker">LECTURA DE ILUMINACIÓN</span><strong id="exposure-score">—</strong></div><span id="brightness-value">—</span></div>
+<div class="meter"><span id="exposure-meter"></span></div>
+<p class="pane-intro" id="lighting-advice">—</p>
+<div class="mini-metric-grid">
+<div class="mini-metric"><span>Contraste</span><strong id="contrast-value">—</strong></div>
+<div class="mini-metric"><span>Saturación</span><strong id="saturation-value">—</strong></div>
+<div class="mini-metric"><span>Sombras profundas</span><strong id="shadow-value">—</strong></div>
+<div class="mini-metric"><span>Altas luces</span><strong id="highlight-value">—</strong></div>
+<div class="mini-metric"><span>Dominante de color</span><strong id="color-cast-value">—</strong></div>
+<div class="mini-metric"><span>Iluminación desigual</span><strong id="uneven-light-value">—</strong></div>
+</div>
+<div class="light-alerts">
+<div class="alert-row"><span class="alert-icon">◐</span><div><strong>Posible contraluz</strong><p id="backlight-advice">—</p></div></div>
+<div class="alert-row"><span class="alert-icon">◑</span><div><strong>Balance de luz</strong><p id="light-learning">—</p></div></div>
+</div>
+</section>
+<section class="analysis-pane" data-analysis-pane="evaluation" hidden="" id="evaluation-pane">
+<div class="evaluation-box">
+<div class="evaluation-top"><div><div class="section-kicker">EVALUACIÓN ORIENTATIVA</div><strong>Resultado fotográfico</strong></div><div class="overall-score"><strong id="overall-score">—</strong><span>/ 100</span></div></div>
+<p id="evaluation-summary">—</p>
+<div class="evaluation-bars">
+<div><span>Composición</span><b id="composition-rating">—</b><i><span id="composition-bar"></span></i></div>
+<div><span>Iluminación</span><b id="lighting-score">—</b><i><span id="lighting-bar"></span></i></div>
+<div><span>Nitidez*</span><b id="sharpness-score">—</b><i><span id="sharpness-bar"></span></i></div>
+<div><span>Color</span><b id="color-score">—</b><i><span id="color-bar"></span></i></div>
+</div>
+</div>
+<div class="suggestion-box"><span class="suggestion-icon">✦</span><div><strong>La mejora más importante</strong><p id="recommendation">—</p></div></div>
+<div class="learning-card"><span class="learning-icon">✎</span><div><strong id="learning-title">Aprendé de esta toma</strong><p id="learning-text">—</p></div></div>
+<p class="disclaimer panel-disclaimer">*Las puntuaciones de LUMINA son orientativas. No miden el valor artístico ni sustituyen una evaluación humana.</p>
+</section>
+<section class="analysis-pane" data-analysis-pane="subjects" hidden="" id="subjects-pane">
+<div class="subjects-heading"><div><span class="section-kicker">DETECCIÓN DE OBJETOS</span><h3>Elementos reconocidos</h3></div><span class="ai-indicator"><i></i> LOCAL AI</span></div>
+<p class="pane-intro">Usa un detector adicional para localizar objetos comunes y señalar su posición aproximada. Se descarga solo cuando lo ejecutás.</p>
+<button class="button primary detect-subjects-button" id="detect-subjects-button" type="button">Detectar sujetos en esta foto</button>
+<p aria-live="polite" class="subjects-status" id="subjects-status">Todavía no se ejecutó la detección.</p>
+<canvas class="subjects-preview" hidden="" id="subjects-preview"></canvas>
+<div class="subjects-list" id="subjects-list"></div>
+<p class="disclaimer panel-disclaimer">El detector COCO-SSD reconoce un conjunto limitado de objetos cotidianos. Puede omitir sujetos pequeños, parcialmente ocultos o categorías fuera de su entrenamiento. El modelo se descarga desde un repositorio público, pero la fotografía permanece en el dispositivo.</p>
+</section>
+</div>
 
-      <section id="camera-panel" class="panel">
-        <div class="page-heading">
-          <div><p class="eyebrow">ANÁLISIS Y APRENDIZAJE</p><h2>Asistente fotográfico</h2></div>
-          <span class="device-status"><i></i> Todo se procesa en tu equipo</span>
-        </div>
-
-        <div class="studio-grid">
-          <section class="capture-column">
-            <div class="camera-card">
-              <div class="viewfinder" id="viewfinder">
-                <video id="camera-video" autoplay playsinline muted hidden></video>
-                <canvas id="capture-canvas" hidden></canvas>
-                <img id="preview-image" alt="Vista previa de la fotografía" hidden>
-                <div class="viewfinder-overlay">
-                  <div class="focus-corners"></div>
-                  <div class="grid-lines"><span></span><span></span></div>
-                  <div class="viewfinder-label" id="camera-status">CÁMARA INACTIVA</div>
-                  <div class="viewfinder-badge">LUMINA <span>·</span> LIVE</div>
-                </div>
-                <div class="empty-camera" id="camera-placeholder">
-                  <div class="camera-glyph">◉</div>
-                  <strong>Prepará tu próxima toma</strong>
-                  <span>Activá la cámara o importá una fotografía.</span>
-                </div>
-              </div>
-              <div class="camera-controls">
-                <button class="button secondary control-side" id="start-camera" type="button"><span class="button-symbol">◉</span><span>Activar</span></button>
-                <button class="button primary shutter" id="take-photo" type="button" disabled aria-label="Tomar fotografía"><span></span></button>
-                <label class="button secondary control-side upload-button"><span class="button-symbol">＋</span><span>Importar</span><input id="file-input" type="file" accept="image/*" hidden></label>
-              </div>
-              <div class="camera-bottomline"><span>Formato JPG · Captura local</span><span>4:3 PREVIEW</span></div>
-            </div>
-            <div class="capture-utility-row">
-              <div class="capture-tip"><span class="tip-mark">i</span><span>La cámara necesita permiso del navegador y una conexión HTTPS o localhost.</span></div>
-              <button class="button outline analyze-action" id="analyze-button" type="button" disabled>Analizar fotografía <span>→</span></button>
-            </div>
-          </section>
-
-          <aside class="analysis-card">
-            <div class="analysis-card-heading">
-              <div><p class="eyebrow">ASISTENTE LUMINA</p><h2>Lectura inteligente</h2></div>
-              <span class="ai-indicator"><i></i> LOCAL AI</span>
-            </div>
-            <div id="analysis-empty" class="analysis-empty">
-              <span class="empty-orbit">✳</span>
-              <strong>Esperando una fotografía</strong>
-              <span>Después de capturar o importar, iniciá el análisis para recibir observaciones.</span>
-              <div class="empty-feature-list"><span>Escena</span><span>Composición</span><span>Luz</span><span>Evaluación</span></div>
-            </div>
-
-            <div id="analysis-results" hidden>
-              <nav class="analysis-tabs" aria-label="Herramientas de análisis">
-                <button class="analysis-tab active" data-analysis-tab="scene" type="button">Escena</button>
-                <button class="analysis-tab" data-analysis-tab="composition" type="button">Composición</button>
-                <button class="analysis-tab" data-analysis-tab="light" type="button">Luz</button>
-                <button class="analysis-tab" data-analysis-tab="evaluation" type="button">Puntaje</button>
-                <button class="analysis-tab" data-analysis-tab="subjects" type="button">Sujetos</button>
-              </nav>
-
-              <section class="analysis-pane active" id="scene-pane" data-analysis-pane="scene">
-                <div class="scene-box">
-                  <div class="section-kicker">RECONOCIMIENTO CON IA</div>
-                  <div class="scene-main"><span class="scene-icon" id="scene-icon">◇</span><div><strong id="scene-category">Escena sin clasificar</strong><p id="scene-label">El modelo todavía no realizó una predicción.</p></div></div>
-                  <div class="scene-confidence"><span>Confianza de la etiqueta</span><strong id="scene-confidence">—</strong></div>
-                  <div class="scene-meter"><span id="scene-meter"></span></div>
-                  <p class="tiny-note" id="scene-note">MobileNetV2 · clasificación local de imágenes</p>
-                </div>
-                <div class="subsection-heading"><span>OTRAS ETIQUETAS</span><span>Del modelo</span></div>
-                <div id="scene-alternatives" class="scene-alternatives"><span class="muted">Las alternativas aparecerán después del análisis.</span></div>
-                <div class="learning-card compact-learning"><span class="learning-icon">✦</span><div><strong>Qué significa</strong><p id="scene-learning">El modelo busca patrones visuales y propone etiquetas probables. No interpreta la escena como una persona.</p></div></div>
-              </section>
-
-              <section class="analysis-pane" id="composition-pane" data-analysis-pane="composition" hidden>
-                <div class="analysis-scoreline"><div><span class="section-kicker">LECTURA DEL ENCUADRE</span><strong id="composition-score">—</strong></div><span>/ 100</span></div>
-                <p class="pane-intro" id="composition-advice">—</p>
-                <div class="mini-metric-grid">
-                  <div class="mini-metric"><span>Centro visual</span><strong id="composition-position">—</strong></div>
-                  <div class="mini-metric"><span>Simetría estimada</span><strong id="symmetry-value">—</strong></div>
-                  <div class="mini-metric"><span>Horizonte probable</span><strong id="horizon-value">—</strong></div>
-                  <div class="mini-metric"><span>Líneas dominantes</span><strong id="lines-value">—</strong></div>
-                </div>
-                <div class="insight-card"><div class="insight-title"><span>01</span><strong>Cómo mejorar el encuadre</strong></div><p id="composition-learning">—</p></div>
-                <p class="disclaimer panel-disclaimer">El horizonte, la simetría y las líneas son estimaciones por análisis de píxeles; pueden confundirse con bordes de edificios, objetos o vegetación.</p>
-              </section>
-
-              <section class="analysis-pane" id="light-pane" data-analysis-pane="light" hidden>
-                <div class="analysis-scoreline"><div><span class="section-kicker">LECTURA DE ILUMINACIÓN</span><strong id="exposure-score">—</strong></div><span id="brightness-value">—</span></div>
-                <div class="meter"><span id="exposure-meter"></span></div>
-                <p class="pane-intro" id="lighting-advice">—</p>
-                <div class="mini-metric-grid">
-                  <div class="mini-metric"><span>Contraste</span><strong id="contrast-value">—</strong></div>
-                  <div class="mini-metric"><span>Saturación</span><strong id="saturation-value">—</strong></div>
-                  <div class="mini-metric"><span>Sombras profundas</span><strong id="shadow-value">—</strong></div>
-                  <div class="mini-metric"><span>Altas luces</span><strong id="highlight-value">—</strong></div>
-                  <div class="mini-metric"><span>Dominante de color</span><strong id="color-cast-value">—</strong></div>
-                  <div class="mini-metric"><span>Iluminación desigual</span><strong id="uneven-light-value">—</strong></div>
-                </div>
-                <div class="light-alerts">
-                  <div class="alert-row"><span class="alert-icon">◐</span><div><strong>Posible contraluz</strong><p id="backlight-advice">—</p></div></div>
-                  <div class="alert-row"><span class="alert-icon">◑</span><div><strong>Balance de luz</strong><p id="light-learning">—</p></div></div>
-                </div>
-              </section>
-
-              <section class="analysis-pane" id="evaluation-pane" data-analysis-pane="evaluation" hidden>
-                <div class="evaluation-box">
-                  <div class="evaluation-top"><div><div class="section-kicker">EVALUACIÓN ORIENTATIVA</div><strong>Resultado fotográfico</strong></div><div class="overall-score"><strong id="overall-score">—</strong><span>/ 100</span></div></div>
-                  <p id="evaluation-summary">—</p>
-                  <div class="evaluation-bars">
-                    <div><span>Composición</span><b id="composition-rating">—</b><i><span id="composition-bar"></span></i></div>
-                    <div><span>Iluminación</span><b id="lighting-score">—</b><i><span id="lighting-bar"></span></i></div>
-                    <div><span>Nitidez*</span><b id="sharpness-score">—</b><i><span id="sharpness-bar"></span></i></div>
-                    <div><span>Color</span><b id="color-score">—</b><i><span id="color-bar"></span></i></div>
-                  </div>
-                </div>
-                <div class="suggestion-box"><span class="suggestion-icon">✦</span><div><strong>La mejora más importante</strong><p id="recommendation">—</p></div></div>
-                <div class="learning-card"><span class="learning-icon">✎</span><div><strong id="learning-title">Aprendé de esta toma</strong><p id="learning-text">—</p></div></div>
-                <p class="disclaimer panel-disclaimer">*Las puntuaciones de LUMINA son orientativas. No miden el valor artístico ni sustituyen una evaluación humana.</p>
-              </section>
-
-              <section class="analysis-pane" id="subjects-pane" data-analysis-pane="subjects" hidden>
-                <div class="subjects-heading"><div><span class="section-kicker">DETECCIÓN DE OBJETOS</span><h3>Elementos reconocidos</h3></div><span class="ai-indicator"><i></i> LOCAL AI</span></div>
-                <p class="pane-intro">Usa un detector adicional para localizar objetos comunes y señalar su posición aproximada. Se descarga solo cuando lo ejecutás.</p>
-                <button class="button primary detect-subjects-button" id="detect-subjects-button" type="button">Detectar sujetos en esta foto</button>
-                <p class="subjects-status" id="subjects-status" aria-live="polite">Todavía no se ejecutó la detección.</p>
-                <canvas id="subjects-preview" class="subjects-preview" hidden></canvas>
-                <div id="subjects-list" class="subjects-list"></div>
-                <p class="disclaimer panel-disclaimer">El detector COCO-SSD reconoce un conjunto limitado de objetos cotidianos. Puede omitir sujetos pequeños, parcialmente ocultos o categorías fuera de su entrenamiento. El modelo se descarga desde un repositorio público, pero la fotografía permanece en el dispositivo.</p>
-              </section>
-            </div>
-
-            <details class="history-block">
-              <summary><span><small>REGISTRO LOCAL</small><strong>Análisis recientes</strong></span><span class="history-chevron">⌄</span></summary>
-              <div class="history-inner"><button id="clear-history" class="text-button" type="button">Borrar historial</button><div id="analysis-history" class="analysis-history"><span class="history-empty">Todavía no hay análisis guardados.</span></div></div>
-            </details>
-          </aside>
-        </div>
-      </section>
-
-      <section id="editor-panel" class="panel">
-        <div class="page-heading editor-page-heading">
-          <div><p class="eyebrow">REVELADO NO DESTRUCTIVO</p><h2>Editor fotográfico</h2></div>
-          <span class="device-status">El original no se sobrescribe</span>
-        </div>
-        <div class="editor-workspace">
-          <section class="editor-preview card">
-            <div class="editor-preview-top"><span class="preview-label">VISTA PREVIA</span><span class="preview-state" id="editor-status">SIN IMAGEN</span></div>
-            <div class="editor-image-wrap" id="editor-empty">
-              <div class="camera-glyph">✧</div><strong>Elegí una foto para empezar.</strong>
-              <span>La edición se procesa en tu dispositivo.</span>
-              <button class="button secondary" id="editor-import" type="button">Importar fotografía</button>
-            </div>
-            <canvas id="editor-image" aria-label="Vista previa de la fotografía editada" hidden></canvas>
-            <div class="editor-actions"><button class="button secondary" id="reset-edit" type="button">Restablecer</button><button class="button primary" id="save-photo" type="button" disabled>Guardar en galería</button></div>
-          </section>
-
-          <section class="editor-panel card">
-            <div class="editor-panel-heading"><div><p class="eyebrow">CONTROLES DE REVELADO</p><h3>Ajustá tu imagen</h3></div><span class="editor-control-count">9 ajustes</span></div>
-            <nav class="editor-tabs" aria-label="Categorías del editor">
-              <button class="editor-tab active" data-editor-tab="light" type="button">Luz</button>
-              <button class="editor-tab" data-editor-tab="color" type="button">Color</button>
-              <button class="editor-tab" data-editor-tab="detail" type="button">Detalle</button>
-              <button class="editor-tab" data-editor-tab="curves" type="button">Curvas</button>
-              <button class="editor-tab" data-editor-tab="looks" type="button">Looks</button>
-            </nav>
-
-            <section class="editor-tab-panel active" data-editor-pane="light" id="editor-light">
-              <div class="editor-section-title"><strong>Exposición y contraste</strong><span>LUZ</span></div>
-              <div class="control-grid">
-                <div class="control"><div><label for="brightness">Exposición / brillo</label><output id="brightness-output">100%</output></div><input id="brightness" type="range" min="50" max="150" value="100"></div>
-                <div class="control"><div><label for="contrast">Contraste</label><output id="contrast-output">100%</output></div><input id="contrast" type="range" min="50" max="160" value="100"></div>
-              </div>
-              <p class="control-hint">La exposición aclara u oscurece la imagen. El contraste separa las zonas claras de las oscuras.</p>
-            </section>
-
-            <section class="editor-tab-panel" data-editor-pane="color" id="editor-color" hidden>
-              <div class="editor-section-title"><strong>Color y balance</strong><span>COLOR</span></div>
-              <div class="control-grid">
-                <div class="control"><div><label for="saturation">Saturación</label><output id="saturation-output">100%</output></div><input id="saturation" type="range" min="0" max="180" value="100"></div>
-                <div class="control"><div><label for="warmth">Temperatura</label><output id="warmth-output">0</output></div><input id="warmth" type="range" min="-40" max="40" value="0"></div>
-                <div class="control"><div><label for="tint">Matiz verde / magenta</label><output id="tint-output">0</output></div><input id="tint" type="range" min="-40" max="40" value="0"></div>
-              </div>
-              <p class="control-hint">Usá la temperatura para corregir tonos fríos o cálidos y el matiz para ajustar verde o magenta.</p>
-            </section>
-
-            <section class="editor-tab-panel" data-editor-pane="detail" id="editor-detail" hidden>
-              <div class="editor-section-title"><strong>Rango tonal y detalle</strong><span>DETALLE</span></div>
-              <div class="control-grid">
-                <div class="control"><div><label for="shadows">Sombras</label><output id="shadows-output">0</output></div><input id="shadows" type="range" min="-60" max="60" value="0"></div>
-                <div class="control"><div><label for="highlights">Altas luces</label><output id="highlights-output">0</output></div><input id="highlights" type="range" min="-60" max="60" value="0"></div>
-                <div class="control"><div><label for="vignette">Viñeta</label><output id="vignette-output">0</output></div><input id="vignette" type="range" min="0" max="100" value="0"></div>
-                <div class="control"><div><label for="sharpness">Enfoque visual</label><output id="sharpness-output">0</output></div><input id="sharpness" type="range" min="0" max="100" value="0"></div>
-              </div>
-              <p class="control-hint">Recuperá detalle tonal con moderación. El enfoque visual puede acentuar ruido y halos si se aplica en exceso.</p>
-            </section>
-
-            <section class="editor-tab-panel curve-tab-panel" data-editor-pane="curves" id="editor-curves" hidden>
-              <div class="editor-section-title"><strong>Curvas tonales</strong><span>AVANZADO</span></div>
-              <p class="control-hint">Arrastrá los puntos interiores. La curva RGB modifica todos los canales; elegí un canal para corregir un color.</p>
-              <div class="curve-tools"><select id="curve-channel" aria-label="Canal de curva"><option value="master">RGB</option><option value="red">Rojo</option><option value="green">Verde</option><option value="blue">Azul</option></select><button class="button secondary small-button" id="reset-curve" type="button">Restablecer</button></div>
-              <canvas id="tone-curve" width="420" height="250" aria-label="Editor interactivo de curva tonal. Arrastrá los puntos interiores"></canvas>
-              <p class="curve-help">Izquierda: tonos oscuros. Derecha: tonos claros.</p>
-            </section>
-
-            <section class="editor-tab-panel" data-editor-pane="looks" id="editor-looks" hidden>
-              <div class="editor-section-title"><strong>Looks rápidos</strong><span>INSPIRACIÓN</span></div>
-              <p class="control-hint">Elegí un punto de partida y después afiná los controles manualmente.</p>
-              <div class="preset-list">
-                <button class="preset" data-preset="natural" type="button"><span class="preset-swatch natural"></span><span>Natural</span></button>
-                <button class="preset" data-preset="warm" type="button"><span class="preset-swatch warm"></span><span>Cálido</span></button>
-                <button class="preset" data-preset="cinema" type="button"><span class="preset-swatch cinema"></span><span>Cinemático</span></button>
-                <button class="preset" data-preset="mono" type="button"><span class="preset-swatch mono"></span><span>Monocromo</span></button>
-                <button class="preset" data-preset="soft" type="button"><span class="preset-swatch soft"></span><span>Suave</span></button>
-              </div>
-            </section>
-          </section>
-        </div>
-      </section>
-
-      <section id="gallery-panel" class="panel">
-        <div class="page-heading gallery-heading"><div><p class="eyebrow">TU ARCHIVO PRIVADO</p><h2>Galería</h2><p class="muted">Las fotos guardadas permanecen en el almacenamiento de este navegador.</p></div><button class="button outline" id="clear-gallery" type="button">Vaciar galería</button></div>
-        <div id="gallery-grid" class="gallery-grid"></div>
-        <div id="gallery-empty" class="gallery-empty analysis-empty"><span class="empty-orbit">▦</span><strong>Tu galería está vacía</strong><span>Guardá una edición para verla acá.</span></div>
-      </section>
-    </main>
-
-    <footer><span>LUMINA v1.3</span><span>LOCAL FIRST · SIN CUENTAS · SIN API DE PAGO</span></footer>
-  </div>
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./js/app.js"></script>
+</aside><details class="history-block">
+<summary><span><small>REGISTRO LOCAL</small><strong>Análisis recientes</strong></span><span class="history-chevron">⌄</span></summary>
+<div class="history-inner"><button class="text-button" id="clear-history" type="button">Borrar historial</button><div class="analysis-history" id="analysis-history"><span class="history-empty">Todavía no hay análisis guardados.</span></div></div>
+</details></div>
+</div>
+</section></main>
+<footer><span>LUMINA v1.4</span><span>LOCAL FIRST · TUS FOTOS PERMANECEN EN TU DISPOSITIVO</span></footer>
+</div>
+<div aria-live="polite" class="toast" id="toast" role="status"></div>
+<script src="./js/app.js" type="module"></script>
 </body>
 </html>

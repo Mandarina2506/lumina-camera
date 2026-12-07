@@ -7,13 +7,12 @@ import { AnalysisHistory } from "./analysis-history.js";
 import { detectObjects } from "./object-detection.js";
 
 const $=(id)=>document.getElementById(id);
-const camera=new CameraController($("camera-video"),$("capture-canvas"));
 const captureCamera=new CameraController($("capture-only-video"),$("capture-only-canvas"));
 const editor=new PhotoEditor($("editor-image"));
 const gallery=new Gallery($("gallery-grid"),$("gallery-empty"),$("gallery-count"));
 const history=new AnalysisHistory($("analysis-history"));
 const controlIds=["brightness","contrast","saturation","warmth","tint","shadows","highlights","vignette","sharpness"];
-let currentBlob=null,currentUrl=null;
+let currentBlob=null;
 let captureBlob=null,capturePreviewUrl=null,captureAspect="4:3",captureOriginalRatio=4/3,captureSaved=false,guidanceTimer=null;
 const captureAspectCSS={original:"4 / 3","4:3":"4 / 3","16:9":"16 / 9","1:1":"1 / 1","3:2":"3 / 2","9:16":"9 / 16"};
 const guidanceCanvas=document.createElement("canvas");
@@ -27,27 +26,15 @@ function toast(message){
   toast.timer=window.setTimeout(()=>element.classList.remove("show"),2600);
 }
 
-function stopAssistantCamera(){
-  if(!camera.stream)return;
-  camera.stop();
-  $("camera-video").pause();
-  $("camera-video").srcObject=null;
-  $("camera-video").hidden=true;
-  $("take-photo").disabled=true;
-  $("start-camera").innerHTML='<span class="button-symbol">◉</span><span>Activar</span>';
-  $("camera-status").textContent="CÁMARA EN PAUSA";
-}
-
 function stopCaptureOnlyCamera(){
   if(guidanceTimer){window.clearInterval(guidanceTimer);guidanceTimer=null;}
   $("device-controls").open=false;
-  if(!captureCamera.stream)return;
-  captureCamera.stop();
+  $("camera-settings-toggle").setAttribute("aria-expanded","false");
+  if(captureCamera.stream)captureCamera.stop();
   $("capture-only-video").pause();
   $("capture-only-video").srcObject=null;
   $("capture-only-video").hidden=true;
   $("capture-only-shutter").disabled=true;
-  $("capture-only-start").innerHTML='<span class="button-symbol">◉</span><span>Activar cámara</span>';
   if(!captureBlob){
     $("capture-only-placeholder").hidden=false;
     $("capture-only-status").textContent="CÁMARA EN PAUSA";
@@ -55,14 +42,15 @@ function stopCaptureOnlyCamera(){
 }
 
 function switchTab(name){
-  if(name!=="camera")stopAssistantCamera();
   if(name!=="capture")stopCaptureOnlyCamera();
-  document.querySelectorAll(".main-tabs .tab").forEach(button=>{
+  document.querySelectorAll(".camera-toolbar [data-tab]").forEach(button=>{
     const active=button.dataset.tab===name;
     button.classList.toggle("active",active);
-    button.setAttribute("aria-current",active?"page":"false");
+    if(active)button.setAttribute("aria-current","page");
+    else button.removeAttribute("aria-current");
   });
   document.querySelectorAll("main > .panel").forEach(panel=>panel.classList.toggle("active",panel.id===`${name}-panel`));
+  document.body.classList.toggle("camera-active",name==="capture");
   if(name==="editor")editor.drawCurve();
 }
 
@@ -95,18 +83,25 @@ function setEditorTab(name){
 
 function showImage(blob){
   if(!blob||!blob.type?.startsWith("image/")){toast("Elegí un archivo de imagen válido.");return;}
+  stopCaptureOnlyCamera();
   currentBlob=blob;
-  camera.stop();
-  $("take-photo").disabled=true;
-  if(currentUrl)URL.revokeObjectURL(currentUrl);
-  currentUrl=URL.createObjectURL(blob);
-  $("preview-image").src=currentUrl;
-  $("preview-image").hidden=false;
-  $("camera-video").hidden=true;
-  $("camera-placeholder").hidden=true;
-  $("camera-status").textContent="FOTOGRAFÍA CARGADA";
+  captureBlob=blob;
+  captureSaved=false;
+  if(capturePreviewUrl)URL.revokeObjectURL(capturePreviewUrl);
+  capturePreviewUrl=URL.createObjectURL(blob);
+  $("capture-only-preview").src=capturePreviewUrl;
+  $("capture-only-preview").hidden=false;
+  $("capture-only-video").hidden=true;
+  $("capture-only-placeholder").hidden=true;
+  $("capture-only-viewfinder").classList.add("is-reviewing");
+  $("capture-only-status").textContent="FOTOGRAFÍA LISTA";
+  $("capture-only-shutter").disabled=true;
+  $("capture-live-controls").hidden=true;
+  $("capture-result-controls").hidden=false;
+  $("capture-only-save").disabled=false;
+  $("capture-only-save").textContent="Guardar";
   $("analyze-button").disabled=false;
-  $("analyze-button").innerHTML='Analizar fotografía <span>→</span>';
+  $("open-analysis").disabled=false;
   $("analysis-empty").hidden=false;
   $("analysis-results").hidden=true;
   $("subjects-preview").hidden=true;
@@ -115,9 +110,12 @@ function showImage(blob){
   $("subjects-list").replaceChildren();
   $("subjects-status").textContent="Todavía no se ejecutó la detección.";
   $("detect-subjects-button").disabled=false;
-  $("editor-status").textContent="FOTO CARGADA";
+  $("analysis-sheet").hidden=true;
+  document.body.classList.remove("sheet-open");
+  $("capture-ratio-description").textContent=`Fotografía importada · ${blob.type.replace("image/","").toUpperCase()}`;
   editor.load(blob);
-  switchTab("camera");
+  updateCaptureRatioUI();
+  switchTab("capture");
 }
 
 function updateCaptureRatioUI(){
@@ -142,6 +140,7 @@ function updateCaptureRatioUI(){
   viewfinder.style.width=`${width}px`;
   viewfinder.style.height=`${width/ratio}px`;
   $("capture-ratio-description").textContent=captureAspect==="original"?"Sin recorte · formato original":`Recorte centrado · ${captureAspect}`;
+  $("active-ratio-label").textContent=captureAspect==="original"?"Original":captureAspect;
 }
 
 function configureRangeControl(name,capability,settings,fallbackStep){
@@ -201,7 +200,7 @@ function startLiveGuidance(){
       if(average<72||darkRatio>.42)message="La escena parece oscura. Buscá una fuente de luz o probá cambiar el ángulo.";
       else if(average>195||brightRatio>.2)message="Hay zonas muy luminosas. Evitá apuntar directamente a la fuente de luz y revisá las altas luces.";
       else if(darkRatio>.28&&brightRatio>.1)message="Hay una diferencia marcada entre sombras y luces. Probá cambiar ligeramente el ángulo.";
-      $("capture-live-guidance").querySelector("p").textContent=message;
+      $("camera-live-info").querySelector("p").textContent=message;
     }catch(error){
       console.debug("Lectura de luz en directo no disponible:",error);
     }
@@ -215,7 +214,7 @@ async function activateCaptureOnlyCamera(){
     if(captureCamera.video.videoWidth&&captureCamera.video.videoHeight){
       captureOriginalRatio=captureCamera.video.videoWidth/captureCamera.video.videoHeight;
     }
-    captureBlob=null;captureSaved=false;
+    captureBlob=null;currentBlob=null;captureSaved=false;
     if(capturePreviewUrl){URL.revokeObjectURL(capturePreviewUrl);capturePreviewUrl=null;}
     $("capture-only-preview").hidden=true;
     $("capture-only-viewfinder").classList.remove("is-reviewing");
@@ -224,12 +223,13 @@ async function activateCaptureOnlyCamera(){
     $("capture-result-controls").hidden=true;
     $("capture-live-controls").hidden=false;
     $("capture-only-shutter").disabled=false;
-    $("capture-only-start").innerHTML='<span class="button-symbol">◉</span><span>Reiniciar cámara</span>';
+    $("analyze-button").disabled=true;
+    $("open-analysis").disabled=true;
     $("capture-only-status").textContent="VISTA EN DIRECTO";
     updateCaptureRatioUI();
     configureCaptureDeviceControls();
     startLiveGuidance();
-    toast("Cámara de captura activada");
+    toast("Cámara activada");
   }catch(error){
     $("capture-only-video").hidden=true;
     $("capture-only-placeholder").hidden=false;
@@ -248,28 +248,13 @@ $("capture-only-shutter").addEventListener("click",async()=>{
     }
     const blob=await captureCamera.capture(captureAspect);
     if(!blob){toast("La cámara todavía no está lista.");return;}
-    captureBlob=blob;captureSaved=false;
-    captureCamera.stop();
-    if(guidanceTimer){window.clearInterval(guidanceTimer);guidanceTimer=null;}
-    $("device-controls").open=false;
-    $("capture-only-video").pause();
-    $("capture-only-video").srcObject=null;
-    $("capture-only-video").hidden=true;
-    if(capturePreviewUrl)URL.revokeObjectURL(capturePreviewUrl);
-    capturePreviewUrl=URL.createObjectURL(blob);
-    $("capture-only-preview").src=capturePreviewUrl;
-    $("capture-only-preview").hidden=false;
-    $("capture-only-viewfinder").classList.add("is-reviewing");
-    $("capture-only-status").textContent="FOTOGRAFÍA CAPTURADA";
-    $("capture-only-shutter").disabled=true;
-    $("capture-live-controls").hidden=true;
-    $("capture-result-controls").hidden=false;
-    updateCaptureRatioUI();
+    showImage(blob);
     toast("Fotografía capturada");
   }catch(error){console.error(error);toast(error.message||"No se pudo tomar la fotografía.");}
 });
 
 $("capture-only-retake").addEventListener("click",activateCaptureOnlyCamera);
+$("capture-import-button").addEventListener("click",()=>$("file-input").click());
 $("capture-only-save").addEventListener("click",async()=>{
   if(!captureBlob||captureSaved)return;
   const button=$("capture-only-save");button.disabled=true;
@@ -293,7 +278,35 @@ document.querySelectorAll(".ratio-option").forEach(button=>button.addEventListen
   if(captureBlob)return;
   captureAspect=button.dataset.ratio;
   updateCaptureRatioUI();
+  $("capture-ratio-menu").hidden=true;
+  $("ratio-menu-toggle").setAttribute("aria-expanded","false");
 }));
+
+$("ratio-menu-toggle").addEventListener("click",()=>{
+  const open=$("ratio-menu-toggle").getAttribute("aria-expanded")==="true";
+  $("ratio-menu-toggle").setAttribute("aria-expanded",String(!open));
+  $("capture-ratio-menu").hidden=open;
+});
+$("camera-settings-toggle").addEventListener("click",()=>{
+  $("device-controls").open=!$("device-controls").open;
+  $("camera-settings-toggle").setAttribute("aria-expanded",String($("device-controls").open));
+});
+$("device-controls").addEventListener("toggle",()=>$("camera-settings-toggle").setAttribute("aria-expanded",String($("device-controls").open)));
+$("camera-gallery-shortcut").addEventListener("click",()=>switchTab("gallery"));
+$("capture-only-edit").addEventListener("click",()=>{
+  if(!captureBlob)return;
+  editor.load(captureBlob);
+  $("editor-status").textContent="FOTO CARGADA";
+  switchTab("editor");
+});
+$("open-analysis").addEventListener("click",()=>$("analyze-button").click());
+$("close-analysis").addEventListener("click",closeAnalysisSheet);
+$("close-analysis-backdrop").addEventListener("click",closeAnalysisSheet);
+function closeAnalysisSheet(){
+  $("analysis-sheet").hidden=true;
+  document.body.classList.remove("sheet-open");
+}
+window.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("analysis-sheet").hidden)closeAnalysisSheet();});
 
 $("capture-grid-toggle").addEventListener("click",()=>{
   const visible=$("capture-grid-toggle").getAttribute("aria-pressed")==="true";
@@ -319,7 +332,7 @@ $("capture-focus").addEventListener("change",async event=>{
 });
 
 $("detect-subjects-button").addEventListener("click",async()=>{
-  if(!currentBlob){toast("Primero capturá o importá una foto en Asistente.");return;}
+  if(!currentBlob){toast("Primero tomá o importá una fotografía.");return;}
   const button=$("detect-subjects-button");button.disabled=true;
   $("subjects-preview").hidden=true;$("subjects-list").replaceChildren();
   try{
@@ -354,38 +367,10 @@ $("detect-subjects-button").addEventListener("click",async()=>{
   }finally{button.disabled=false;button.textContent="Volver a detectar";}
 });
 
-document.querySelectorAll(".main-tabs .tab").forEach(button=>button.addEventListener("click",()=>switchTab(button.dataset.tab)));
+document.querySelectorAll(".camera-toolbar [data-tab], .back-camera").forEach(button=>button.addEventListener("click",()=>switchTab(button.dataset.tab)));
 document.querySelectorAll(".analysis-tab").forEach(button=>button.addEventListener("click",()=>setAnalysisTab(button.dataset.analysisTab)));
 document.querySelectorAll(".editor-tab").forEach(button=>button.addEventListener("click",()=>setEditorTab(button.dataset.editorTab)));
 
-$("start-camera").addEventListener("click",async()=>{
-  $("camera-video").hidden=false;
-  try{
-    await camera.start();
-    currentBlob=null;
-    if(currentUrl){URL.revokeObjectURL(currentUrl);currentUrl=null;}
-    $("camera-video").hidden=false;
-    $("preview-image").hidden=true;
-    $("camera-placeholder").hidden=true;
-    $("take-photo").disabled=false;
-    $("analyze-button").disabled=true;
-    $("analysis-empty").hidden=false;
-    $("analysis-results").hidden=true;
-    $("camera-status").textContent="VISTA EN DIRECTO";
-    $("start-camera").innerHTML='<span class="button-symbol">◉</span><span>Reiniciar</span>';
-    toast("Cámara activada");
-  }catch(error){
-    $("camera-video").hidden=true;
-    toast(error.message||"No se pudo activar la cámara.");
-  }
-});
-
-$("take-photo").addEventListener("click",async()=>{
-  try{
-    const blob=await camera.capture();
-    if(blob)showImage(blob);else toast("La cámara todavía no está lista.");
-  }catch(error){console.error(error);toast("No se pudo capturar la fotografía.");}
-});
 
 $("file-input").addEventListener("change",event=>{
   const file=event.target.files?.[0];
@@ -394,9 +379,13 @@ $("file-input").addEventListener("change",event=>{
 });
 
 $("analyze-button").addEventListener("click",async()=>{
-  if(!currentBlob)return;
+  if(!currentBlob){toast("Primero tomá o importá una fotografía.");return;}
+  const sheet=$("analysis-sheet");
+  sheet.hidden=false;
+  document.body.classList.add("sheet-open");
   const button=$("analyze-button");
   button.disabled=true;
+  $("open-analysis").disabled=true;
   try{
     button.textContent="Midiendo luz y encuadre…";
     const result=await analyzeImage(currentBlob);
@@ -417,7 +406,8 @@ $("analyze-button").addEventListener("click",async()=>{
     toast(error.message||"No se pudo analizar esta imagen.");
   }finally{
     button.disabled=false;
-    button.innerHTML='Volver a analizar <span>↻</span>';
+    button.innerHTML='Analizar de nuevo ↻';
+    $("open-analysis").disabled=false;
   }
 });
 
@@ -544,4 +534,4 @@ gallery.refresh().catch(error=>{console.error(error);toast("No se pudo abrir la 
 if("serviceWorker" in navigator&&location.protocol!=="file:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(error=>console.warn("Service worker no disponible",error)));
 }
-window.addEventListener("beforeunload",()=>{camera.stop();captureCamera.stop();if(guidanceTimer)window.clearInterval(guidanceTimer);if(currentUrl)URL.revokeObjectURL(currentUrl);if(capturePreviewUrl)URL.revokeObjectURL(capturePreviewUrl);});
+window.addEventListener("beforeunload",()=>{captureCamera.stop();if(guidanceTimer)window.clearInterval(guidanceTimer);if(capturePreviewUrl)URL.revokeObjectURL(capturePreviewUrl);});
